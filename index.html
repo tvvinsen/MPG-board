@@ -6,6 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="favicon.ico" rel="icon">
     <title>MPG-Recast</title>
+    <script>
+        try {
+            if (localStorage.getItem('mpg-board-theme') === 'dark') {
+                document.documentElement.dataset.theme = 'dark';
+            }
+        } catch (error) {
+            console.warn('Impossible de lire la préférence de thème.', error);
+        }
+    </script>
     <link rel="stylesheet" href="scripts/css/style-recast.css">
     <link rel="preconnect" href="https://api.mpgstats.fr">
     <link rel="dns-prefetch" href="https://api.mpgstats.fr">
@@ -49,6 +58,9 @@
                     <button onclick="displayFrenchLigueCalendar()" id="calendar" class="tab-button" data-tab="calendrier">📆 Calendriers</button>
                 </li>
             </ul>
+            <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le mode sombre" aria-pressed="false">
+                🌙 Mode sombre
+            </button>
         </div>
 
         <div id="loading" class="loading">

@@ -99,12 +99,15 @@ body {
 
 /* Styles pour les onglets */
 .tabs-container {
+    display: flex;
+    align-items: center;
     background: #ffffff;
     border-bottom: 2px solid #003d7a;
     position: relative;
 }
 
 .tabs {
+    flex: 1;
     display: flex;
     list-style: none;
     padding: 0;
@@ -342,7 +345,7 @@ body {
 }
 
 .joueur-name-real {
-    color: purple;
+    color: forestgreen;
     font-size: 80%;
 }
 
@@ -944,5 +947,217 @@ body {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+}
+
+.theme-toggle {
+    flex: 0 0 auto;
+    margin: 6px 12px 6px auto;
+    padding: 7px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    border-radius: 20px;
+    background: transparent;
+    color: #666;
+    font: inherit;
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] body {
+    background: #111820;
+    color: #e5eaf0;
+}
+
+html[data-theme="dark"] .container,
+html[data-theme="dark"] .tabs-container,
+html[data-theme="dark"] .tab-content,
+html[data-theme="dark"] .division-pair {
+    background: #1b2530;
+}
+
+html[data-theme="dark"] .container {
+    border-bottom-color: #344252;
+}
+
+html[data-theme="dark"] .tabs-container {
+    border-bottom-color: #3b82c4;
+}
+
+html[data-theme="dark"] .tab-button {
+    color: #c2ccd8;
+}
+
+html[data-theme="dark"] .tab-button:hover {
+    background: #273545;
+    color: #9dcaff;
+}
+
+html[data-theme="dark"] .tab-button.active {
+    color: #9dcaff;
+    border-bottom-color: #66a8ed;
+}
+
+html[data-theme="dark"] .submenu,
+html[data-theme="dark"] .submenu button {
+    background: #1b2530;
+    border-color: #3a4858;
+    color: #e5eaf0;
+}
+
+html[data-theme="dark"] .submenu button:hover {
+    background: #273545;
+}
+
+html[data-theme="dark"] .league-selector,
+html[data-theme="dark"] .journee-navigation,
+html[data-theme="dark"] .match-date-header,
+html[data-theme="dark"] .division-pair-select,
+html[data-theme="dark"] .classement-table,
+html[data-theme="dark"] .classement-table th,
+html[data-theme="dark"] .match-card,
+html[data-theme="dark"] .evolution-chip {
+    background: #202c38;
+}
+
+html[data-theme="dark"] .league-selector {
+    border-bottom-color: #3a4858;
+}
+
+html[data-theme="dark"] .league-selector label,
+html[data-theme="dark"] .division-pair-select,
+html[data-theme="dark"] .classement-table th,
+html[data-theme="dark"] .division h2,
+html[data-theme="dark"] .joueur-name,
+html[data-theme="dark"] .journee-number,
+html[data-theme="dark"] .match-date-header,
+html[data-theme="dark"] .match-time,
+html[data-theme="dark"] .team-name,
+html[data-theme="dark"] .team-name-away,
+html[data-theme="dark"] .evolution-section-title {
+    color: #9dcaff;
+}
+
+html[data-theme="dark"] .league-selector input,
+html[data-theme="dark"] .mercato-filter-selector input,
+html[data-theme="dark"] .division-pair-select,
+html[data-theme="dark"] #leagueSelect,
+html[data-theme="dark"] #seasonSelect,
+html[data-theme="dark"] #otherLeaguesSelect {
+    background: #151e27;
+    border-color: #465567;
+    color: #e5eaf0;
+}
+
+html[data-theme="dark"] .league-selector input::placeholder,
+html[data-theme="dark"] .mercato-filter-selector input::placeholder {
+    color: #a7b3c1;
+}
+
+html[data-theme="dark"] .classement-table {
+    border-color: #3a4858;
+}
+
+html[data-theme="dark"] .classement-table th {
+    border-bottom-color: #3b82c4;
+}
+
+html[data-theme="dark"] .classement-table tr:hover,
+html[data-theme="dark"] .expanded-row {
+    background: #293849;
+}
+
+html[data-theme="dark"] .loading,
+html[data-theme="dark"] .loadingCal,
+html[data-theme="dark"] .journee-dates,
+html[data-theme="dark"] .evolution-empty,
+html[data-theme="dark"] .evolution-chip-pos {
+    color: #b4c0ce;
+}
+
+html[data-theme="dark"] .spinner {
+    border-color: #344252;
+    border-top-color: #66a8ed;
+}
+
+html[data-theme="dark"] .match-card {
+    border-color: #3a4858;
+}
+
+html[data-theme="dark"] .match-card:hover {
+    border-color: #66a8ed;
+}
+
+html[data-theme="dark"] .match-score {
+    background: #20372d;
+    color: #8cdda5;
+}
+
+html[data-theme="dark"] .status-avenir {
+    background: #20364c;
+    color: #9dcaff;
+}
+
+html[data-theme="dark"] .status-termine {
+    background: #20372d;
+    color: #8cdda5;
+}
+
+html[data-theme="dark"] .status-inplay {
+    background: #493c20;
+    color: #f3d37b;
+}
+
+html[data-theme="dark"] .evolution-grid {
+    stroke: #3a4858;
+}
+
+html[data-theme="dark"] .evolution-axis-label {
+    fill: #b4c0ce;
+}
+
+html[data-theme="dark"] .evolution-chip {
+    border-color: #3a4858;
+}
+
+html[data-theme="dark"] .evolution-chip:hover {
+    background: #293849;
+}
+
+html[data-theme="dark"] .evolution-chip-name {
+    color: #e5eaf0;
+}
+
+html[data-theme="dark"] .evolution-chip.active {
+    background: #245c91;
+    border-color: #3b82c4;
+}
+
+html[data-theme="dark"] .evolution-tooltip {
+    background: #245c91;
+}
+
+html[data-theme="dark"] #technicalDiv {
+    color: #b4c0ce;
+}
+
+@media (max-width: 768px) {
+    .theme-toggle {
+        margin-right: 8px;
+        padding: 6px 10px;
+        font-size: 0.8em;
     }
 }

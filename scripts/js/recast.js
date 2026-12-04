@@ -30,6 +30,33 @@ let showAddons = false; // Indique si les buteurs et badges doivent être affich
 
 const isMobileWindow = /Mobi/i.test(window.navigator.userAgent);
 
+function initializeThemeToggle() {
+    const themeToggle = document.getElementById('themeToggle');
+    if (!themeToggle) return;
+
+    const updateThemeToggle = () => {
+        const isDarkMode = document.documentElement.dataset.theme === 'dark';
+        themeToggle.textContent = isDarkMode ? '☀️ Mode clair' : '🌙 Mode sombre';
+        themeToggle.setAttribute('aria-label', isDarkMode ? 'Activer le mode clair' : 'Activer le mode sombre');
+        themeToggle.setAttribute('aria-pressed', String(isDarkMode));
+    };
+
+    updateThemeToggle();
+    themeToggle.addEventListener('click', () => {
+        const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = nextTheme;
+        updateThemeToggle();
+
+        try {
+            localStorage.setItem('mpg-board-theme', nextTheme);
+        } catch (error) {
+            console.warn('Impossible d’enregistrer la préférence de thème.', error);
+        }
+    });
+}
+
+initializeThemeToggle();
+
 function displayTechnicalData() {
     const technicalElement = document.getElementById('technicalDiv');
     technicalElement.innerHTML = '';
