@@ -22,6 +22,10 @@ let bonusesRules = [];
 let mercatos = [[]];
 let baseBonusDetails = new Map();
 
+const clubKitsByTeamName = new Map([
+    ['uber git', { clubName: 'FC Nantes', image: './img/svg/fcn-shirt.svg' }]
+]);
+
 let pairNumSelected = 1;
 
 let dataLeague;
@@ -717,6 +721,10 @@ function buildCalendarResults(matchesData, divIndex) {
     });
 }
 
+function getClubKit(teamName) {
+    return clubKitsByTeamName.get(teamName?.trim().toLocaleLowerCase('fr-FR')) ?? null;
+}
+
 async function loadDivisionData(divisionNumber, urls) {
     try {
         const [teamsResponse, matchesResponse, mercatoResponse] = await Promise.all([
@@ -1128,6 +1136,7 @@ class ExpandableTable {
         const mpgGoals = formatGP(mpgTeam.MPGGP) + '/' + formatGC(mpgTeam.MPGGC);
         const playerName = farmersPlayers().get(mpgTeam.MPGuserId) ?? dataLeague.divisions.filter(div => div.seasonNum.toString() === seasonNum && div.divisionNum === this.divNum)
             .slice().shift().teams.filter(t => t.teamNum === mpgTeam.teamNum).slice().shift().user.name;
+        const clubKit = getClubKit(mpgTeam.name);
     
         // Construire une liste des bonus utilisés par le joueur
         const bonusFormates = formatBonusTitle(mpgTeam.bonusTab);
@@ -1228,7 +1237,7 @@ class ExpandableTable {
 
         let rowHTML = `
             <td class="position${positionClass}"><span>${position}${variationImg}</span></td>
-            <td class="joueur-name" title="${bonusFormates}">${mpgTeam.name}<br>${playerName !== '' ? '<span class="joueur-name-real">' + playerName + '</span>' : ''}${ring}${spoon}</td>
+            <td class="joueur-name" title="${bonusFormates}"><span class="team-name-with-shirt">${clubKit ? `<img class="club-shirt" src="${clubKit.image}" alt="Maillot ${clubKit.clubName}" title="${clubKit.clubName}">` : ''}<span>${mpgTeam.name}</span></span><br>${playerName !== '' ? '<span class="joueur-name-real">' + playerName + '</span>' : ''}${ring}${spoon}</td>
             <td style="text-align: center"><span class="points">${mpgTeam.points}</span></td>
         `;
         if (!isMobileWindow) {
