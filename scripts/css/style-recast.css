@@ -344,6 +344,19 @@ body {
     word-break: break-word;
 }
 
+.team-name-with-shirt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.club-shirt {
+    width: 24px;
+    height: 30px;
+    object-fit: contain;
+    flex: 0 0 auto;
+}
+
 .joueur-name-real {
     color: forestgreen;
     font-size: 80%;
