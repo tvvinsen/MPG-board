@@ -914,11 +914,6 @@ leagues.set("TTD7J493", "Champions Referential League");
 leagues.set("U4L8ADMK", "Referential Champion's League");
 leagues.set("U5HVTWCR", "Gold Referential League");
 
-leagues.set("TK8UPTE8", "Les strasbourgeois");
-leagues.set("RDRE1KZA", "Saison 2025/2026");
-leagues.set("TTTPA7T2", "Ligue two");
-leagues.set("1A5AN2EPQX", "Ligue des talents cachés");
-
 // trier la map leagues par ordre alphabétique de la valeur
 leagues = new Map([...leagues.entries()].sort((a, b) => a[1].localeCompare(b[1])));
 
