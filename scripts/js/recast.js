@@ -22,10 +22,6 @@ let bonusesRules = [];
 let mercatos = [[]];
 let baseBonusDetails = new Map();
 
-const clubKitsByTeamName = new Map([
-    ['uber git', { clubName: 'FC Nantes', image: './img/svg/fcn-shirt.svg' }]
-]);
-
 let pairNumSelected = 1;
 
 let dataLeague;
@@ -721,10 +717,6 @@ function buildCalendarResults(matchesData, divIndex) {
     });
 }
 
-function getClubKit(teamName) {
-    return clubKitsByTeamName.get(teamName?.trim().toLocaleLowerCase('fr-FR')) ?? null;
-}
-
 async function loadDivisionData(divisionNumber, urls) {
     try {
         const [teamsResponse, matchesResponse, mercatoResponse] = await Promise.all([
@@ -817,7 +809,7 @@ async function loadDivisionData(divisionNumber, urls) {
             const listeBonus = bonusList();
             mpgTeam.timeline.filter(t => t !== null).forEach((day, index) => {
                 const opponentTeam = matchesData?.division?.teams?.filter(team => team.id === day.o).slice().shift();
-                const opponentPlayerName = farmersPlayers().get(opponentTeam.MPGuserId) || opponentTeam.name;
+                const opponentPlayerName = farmersPlayers().get(opponentTeam.MPGuserId)?.name || opponentTeam.name;
 
                 // Filtrer les bonus non pertinents (0 : Capitaine, 8 : 4 défenseurs, 9 : 5 défenseurs)
                 const idxBonus = day?.b?.filter(bonus => ![0, 8, 9].includes(bonus)).flatMap(bonus => bonus);
@@ -827,7 +819,7 @@ async function loadDivisionData(divisionNumber, urls) {
 
                 if (idxBonus && idxBonus.length === 1) {
                     const existingData = mapBonusTargeted.get(keyOpponentId) || [];
-                    const currentTeamName = farmersPlayers().get(mpgTeam.MPGuserId) || mpgTeam.name;
+                    const currentTeamName = farmersPlayers().get(mpgTeam.MPGuserId)?.name || mpgTeam.name;
                     mapBonusTargeted.set(keyOpponentId, [...existingData, {nom : currentTeamName, bonus: idxBonus, day: index + 1}]);
 
                     const existingDataPlayed = mapBonusPlayed.get(mpgTeam.id) || [];
@@ -946,8 +938,8 @@ leagues.set("PNAL4RJN", "Farmers-Visas League");
 leagues.set("T4D5JPZU", "Referential League");
 leagues.set("T3UZYS9D", "Staging League");
 leagues.set("TTD7J493", "Champions Referential League");
-leagues.set("U4L8ADMK", "Referential Champion's League");
 leagues.set("U5HVTWCR", "Gold Referential League");
+leagues.set("UTRUYWZT", "L1+ CP");
 
 // trier la map leagues par ordre alphabétique de la valeur
 leagues = new Map([...leagues.entries()].sort((a, b) => a[1].localeCompare(b[1])));
@@ -1134,9 +1126,9 @@ class ExpandableTable {
         const wdl = mpgTeam.win + '/' + mpgTeam.draw + '/' + mpgTeam.loss;
         const realGoals = formatGP(mpgTeam.realGP) + '/' + formatGC(mpgTeam.realGC)
         const mpgGoals = formatGP(mpgTeam.MPGGP) + '/' + formatGC(mpgTeam.MPGGC);
-        const playerName = farmersPlayers().get(mpgTeam.MPGuserId) ?? dataLeague.divisions.filter(div => div.seasonNum.toString() === seasonNum && div.divisionNum === this.divNum)
+        const farmerPlayer = farmersPlayers().get(mpgTeam.MPGuserId);
+        const playerName = farmerPlayer?.name ?? dataLeague.divisions.filter(div => div.seasonNum.toString() === seasonNum && div.divisionNum === this.divNum)
             .slice().shift().teams.filter(t => t.teamNum === mpgTeam.teamNum).slice().shift().user.name;
-        const clubKit = getClubKit(mpgTeam.name);
     
         // Construire une liste des bonus utilisés par le joueur
         const bonusFormates = formatBonusTitle(mpgTeam.bonusTab);
@@ -1205,11 +1197,11 @@ class ExpandableTable {
                 // Somme des buts encaissés
                 const butsGC = (day.g || 0) + (day.m || 0);
 
-                const currentTeamName = farmersPlayers().get(mpgTeam.MPGuserId) || mpgTeam.name;
+                const currentTeamName = farmersPlayers().get(mpgTeam.MPGuserId)?.name || mpgTeam.name;
 
                 // Identifier le joueur adverse à partir de son ID
                 const opponentTeam = this.data.teams.filter(team => team.id === day.o).slice().shift();
-                const opponentPlayerName = farmersPlayers().get(opponentTeam.MPGuserId) || opponentTeam.name;
+                const opponentPlayerName = farmersPlayers().get(opponentTeam.MPGuserId)?.name || opponentTeam.name;
 
                 // Construction du titre de l'icône
                 let titleDay;
@@ -1237,7 +1229,7 @@ class ExpandableTable {
 
         let rowHTML = `
             <td class="position${positionClass}"><span>${position}${variationImg}</span></td>
-            <td class="joueur-name" title="${bonusFormates}"><span class="team-name-with-shirt">${clubKit ? `<img class="club-shirt" src="${clubKit.image}" alt="Maillot ${clubKit.clubName}" title="${clubKit.clubName}">` : ''}<span>${mpgTeam.name}</span></span><br>${playerName !== '' ? '<span class="joueur-name-real">' + playerName + '</span>' : ''}${ring}${spoon}</td>
+            <td class="joueur-name" title="${bonusFormates}"><span class="team-name-with-shirt">${farmerPlayer ? `<img class="club-shirt" src="${farmerPlayer.image}" alt="Maillot ${farmerPlayer.name}" title="${farmerPlayer.name}">` : ''}<span>${mpgTeam.name}</span></span><br>${playerName !== '' ? '<span class="joueur-name-real">' + playerName + '</span>' : ''}${ring}${spoon}</td>
             <td style="text-align: center"><span class="points">${mpgTeam.points}</span></td>
         `;
         if (!isMobileWindow) {
@@ -1372,7 +1364,7 @@ class ExpandableTable {
         const availableBonuses = Array.from(bonusCount.entries()).filter(([nom, [description, compteur]]) => compteur > 0);
         const nbAvailableBonuses = availableBonuses.map(([nom, [description, compteur]]) => compteur).reduce((a, b) => a + b, 0);
         
-        const playerName = farmersPlayers().get(mpgUser.MPGuserId) ?? dataLeague.divisions.filter(div => div.seasonNum.toString() === seasonNum && div.divisionNum === this.divNum).slice().shift().teams.filter(t => t.teamNum === mpgUser.teamNum).slice().shift().user.name;
+        const playerName = farmersPlayers().get(mpgUser.MPGuserId)?.name ?? dataLeague.divisions.filter(div => div.seasonNum.toString() === seasonNum && div.divisionNum === this.divNum).slice().shift().teams.filter(t => t.teamNum === mpgUser.teamNum).slice().shift().user.name;
 
         let tableHTML = `<td class="bonus-player">${mpgUser.name}<br>${playerName !== '' ? '<span class="joueur-name-real">' + playerName + '</span>' : ''}</td>`;
 
@@ -1701,11 +1693,11 @@ class ExpandableTable {
 
         matchDay?.matches.forEach(journee => {
             const mpgTeamHome = this.data.teams.filter(team => team.teamNum === journee.homePlayer.teamNum).slice().shift();
-            const firstnameHome = farmersPlayers().get(mpgTeamHome.MPGuserId) ?? 
+            const firstnameHome = farmersPlayers().get(mpgTeamHome.MPGuserId)?.name ?? 
                 dataLeague.divisions.filter(div => div.seasonNum.toString() === seasonNum && div.divisionNum === this.divNum).slice().shift().teams.filter(t => t.teamNum === mpgTeamHome.teamNum).slice().shift().user.name;
 
             const mpgTeamAway = this.data.teams.filter(team => team.teamNum === journee.awayPlayer.teamNum).slice().shift();
-            const firstnameAway = farmersPlayers().get(mpgTeamAway.MPGuserId) ?? 
+            const firstnameAway = farmersPlayers().get(mpgTeamAway.MPGuserId)?.name ?? 
                 dataLeague.divisions.filter(div => div.seasonNum.toString() === seasonNum && div.divisionNum === this.divNum).slice().shift().teams.filter(t => t.teamNum === mpgTeamAway.teamNum).slice().shift().user.name;
 
             let bonusHomeImg = '';
@@ -2135,31 +2127,31 @@ function bonusList() {
 function farmersPlayers() {
     const mapPlayerNames = new Map();
 
-    mapPlayerNames.set(188049, "Yannick");
-    mapPlayerNames.set(3535140, "Jérôme");
-    mapPlayerNames.set(649848, "Vincent");
-    mapPlayerNames.set(5142264, "Richard");
-    mapPlayerNames.set(3536346, "David");
-    mapPlayerNames.set(521473, "Robin");
-    mapPlayerNames.set(6429552, "Benoît");
-    mapPlayerNames.set(6430884, "Julien");
-    mapPlayerNames.set(5892169, "Nicolas");
-    mapPlayerNames.set(1497344, "Antoine P.");
-    mapPlayerNames.set(1519479, "Jean-Philippe");
-    mapPlayerNames.set(6429841, "Stéphane");
-    mapPlayerNames.set(7143201, "Charlotte B.");
-    mapPlayerNames.set(7206496, "Leïla");
-    mapPlayerNames.set(6942448, "Thomas");
-    mapPlayerNames.set(6742055, "Antoine C.");
-    mapPlayerNames.set(3536318, "Paul");
-    mapPlayerNames.set(1905716, "Audric");
-    mapPlayerNames.set(4995952, "Christelle");
-    mapPlayerNames.set(382722, "Simon");
-    mapPlayerNames.set(4895077, "Axel");
-    mapPlayerNames.set(5026495, "Mikael");
-    mapPlayerNames.set(7726375, "Cyrille");
-    mapPlayerNames.set(7931768, "Charlotte D.");
-    mapPlayerNames.set(13571261, "Aurore");
+    mapPlayerNames.set(188049, { name: 'Yannick', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/035ab81c-aa20-46ac-ba25-1d431c69c49e.png' });
+    mapPlayerNames.set(3535140, { name: 'Jérôme', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(649848, { name: 'Vincent', image: 'https://s3.eu-west-3.amazonaws.com/jersey.mpg.football/prod/a43733d8-8b19-4254-a2f9-8a19c26b1bcd.png' });
+    mapPlayerNames.set(5142264, { name: 'Richard', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561644815086_temp.png' });
+    mapPlayerNames.set(3536346, { name: 'David', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/4b51b45f-46fb-4cf3-912a-4b8be7b12eda.png' });
+    mapPlayerNames.set(521473, { name: 'Robin', image: 'https://s3.eu-west-3.amazonaws.com/jersey.mpg.football/prod/b2044f32-4aca-41bc-bb03-ece252317a55.png' });
+    mapPlayerNames.set(6429552, { name: 'Benoît', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561644815086_temp.png' });
+    mapPlayerNames.set(6430884, { name: 'Julien', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/e4c842f3-3cd1-4328-bc11-6df52e8b5675.png' });
+    mapPlayerNames.set(5892169, { name: 'Nicolas', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561644815086_temp.png' });
+    mapPlayerNames.set(1497344, { name: 'Antoine P.', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(1519479, { name: 'Jean-Philippe', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/prod/mpg_jersey_backup_0_30ff2e95d43ea9bc81b803fa79f2279c.png' });
+    mapPlayerNames.set(6429841, { name: 'Stéphane', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(7143201, { name: 'Charlotte B.', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(7206496, { name: 'Leïla', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561645596440_temp.png' });
+    mapPlayerNames.set(6942448, { name: 'Thomas', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561646533972_temp.png' });
+    mapPlayerNames.set(6742055, { name: 'Antoine C.', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/3aeeaefb-5ffa-4be8-97b8-57df90efede9.png' });
+    mapPlayerNames.set(3536318, { name: 'Paul', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(1905716, { name: 'Audric', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(4995952, { name: 'Christelle', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(382722, { name: 'Simon', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(4895077, { name: 'Axel', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(5026495, { name: 'Mikael', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
+    mapPlayerNames.set(7726375, { name: 'Cyrille', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1603363097448_temp.png' });
+    mapPlayerNames.set(7931768, { name: 'Charlotte D.', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561645596440_temp.png' });
+    mapPlayerNames.set(13571261, { name: 'Aurore', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561645596440_temp.png' });
 
     return mapPlayerNames;
 }
