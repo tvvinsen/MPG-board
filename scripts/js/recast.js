@@ -30,6 +30,33 @@ let showAddons = false; // Indique si les buteurs et badges doivent être affich
 
 const isMobileWindow = /Mobi/i.test(window.navigator.userAgent);
 
+let shirtPreviewDialog;
+
+function openShirtPreview(imageUrl, teamName) {
+    if (!shirtPreviewDialog) {
+        shirtPreviewDialog = document.createElement('dialog');
+        shirtPreviewDialog.className = 'shirt-preview-dialog';
+        shirtPreviewDialog.innerHTML = `
+            <div class="shirt-preview-content">
+                <button class="shirt-preview-close" type="button" aria-label="Fermer">×</button>
+                <h2 class="shirt-preview-title"></h2>
+                <img class="shirt-preview-image">
+            </div>
+        `;
+        document.body.appendChild(shirtPreviewDialog);
+        shirtPreviewDialog.querySelector('.shirt-preview-close').addEventListener('click', () => shirtPreviewDialog.close());
+        shirtPreviewDialog.addEventListener('click', event => {
+            if (event.target === shirtPreviewDialog) shirtPreviewDialog.close();
+        });
+    }
+
+    shirtPreviewDialog.querySelector('.shirt-preview-title').textContent = `Maillot de ${teamName}`;
+    const previewImage = shirtPreviewDialog.querySelector('.shirt-preview-image');
+    previewImage.src = imageUrl;
+    previewImage.alt = `Maillot de ${teamName}`;
+    shirtPreviewDialog.showModal();
+}
+
 function initializeThemeToggle() {
     const themeToggle = document.getElementById('themeToggle');
     if (!themeToggle) return;
@@ -1230,7 +1257,7 @@ class ExpandableTable {
         let rowHTML = `
             <td class="position${positionClass}"><span>${position}${variationImg}</span></td>
             <td class="joueur-name" title="${bonusFormates}">
-                <span class="team-name-with-shirt">${farmerPlayer ? `<img class="club-shirt" src="${farmerPlayer.image}">` : ''}
+                <span class="team-name-with-shirt">${farmerPlayer ? `<button class="club-shirt-button" type="button" aria-label="Agrandir le maillot de ${mpgTeam.name}"><img class="club-shirt" src="${farmerPlayer.image}" alt=""></button>` : ''}
                     <span>${mpgTeam.name}</span>
                 </span>
                 <br>${playerName !== '' && '<span class="joueur-name-real">' + playerName + '</span>'}${ring}${spoon}</td>
@@ -1767,6 +1794,16 @@ class ExpandableTable {
         // Créer une référence à la fonction handler pour pouvoir la supprimer plus tard
         this.clickHandler = (e) => {
             e.preventDefault();
+            const shirtButton = e.target.closest('.club-shirt-button');
+            if (shirtButton) {
+                e.stopPropagation();
+                const row = shirtButton.closest('.data-row');
+                const team = this.data.teams.find(item => item.id === parseInt(row?.getAttribute('data-row-id')));
+                if (team) {
+                    openShirtPreview(shirtButton.querySelector('.club-shirt').src, team.name);
+                }
+                return;
+            }
             const dataRow = e.target.closest('.data-row');
             if (dataRow) {
                 const rowId = parseInt(dataRow.getAttribute('data-row-id'));
