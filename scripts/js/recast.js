@@ -1229,7 +1229,11 @@ class ExpandableTable {
 
         let rowHTML = `
             <td class="position${positionClass}"><span>${position}${variationImg}</span></td>
-            <td class="joueur-name" title="${bonusFormates}"><span class="team-name-with-shirt">${farmerPlayer ? `<img class="club-shirt" src="${farmerPlayer.image}" alt="Maillot ${farmerPlayer.name}" title="${farmerPlayer.name}">` : ''}<span>${mpgTeam.name}</span></span><br>${playerName !== '' ? '<span class="joueur-name-real">' + playerName + '</span>' : ''}${ring}${spoon}</td>
+            <td class="joueur-name" title="${bonusFormates}">
+                <span class="team-name-with-shirt">${farmerPlayer ? `<img class="club-shirt" src="${farmerPlayer.image}">` : ''}
+                    <span>${mpgTeam.name}</span>
+                </span>
+                <br>${playerName !== '' && '<span class="joueur-name-real">' + playerName + '</span>'}${ring}${spoon}</td>
             <td style="text-align: center"><span class="points">${mpgTeam.points}</span></td>
         `;
         if (!isMobileWindow) {
@@ -2129,15 +2133,15 @@ function farmersPlayers() {
 
     mapPlayerNames.set(188049, { name: 'Yannick', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/035ab81c-aa20-46ac-ba25-1d431c69c49e.png' });
     mapPlayerNames.set(3535140, { name: 'Jérôme', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
-    mapPlayerNames.set(649848, { name: 'Vincent', image: 'https://s3.eu-west-3.amazonaws.com/jersey.mpg.football/prod/a43733d8-8b19-4254-a2f9-8a19c26b1bcd.png' });
+    mapPlayerNames.set(649848, { name: 'Vincent', image: './img/maillots/jersey_srfc.png' });
     mapPlayerNames.set(5142264, { name: 'Richard', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561644815086_temp.png' });
     mapPlayerNames.set(3536346, { name: 'David', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/4b51b45f-46fb-4cf3-912a-4b8be7b12eda.png' });
-    mapPlayerNames.set(521473, { name: 'Robin', image: 'https://s3.eu-west-3.amazonaws.com/jersey.mpg.football/prod/b2044f32-4aca-41bc-bb03-ece252317a55.png' });
+    mapPlayerNames.set(521473, { name: 'Robin', image: './img/maillots/jersey_fcn.png' });
     mapPlayerNames.set(6429552, { name: 'Benoît', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561644815086_temp.png' });
     mapPlayerNames.set(6430884, { name: 'Julien', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/e4c842f3-3cd1-4328-bc11-6df52e8b5675.png' });
     mapPlayerNames.set(5892169, { name: 'Nicolas', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561644815086_temp.png' });
     mapPlayerNames.set(1497344, { name: 'Antoine P.', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
-    mapPlayerNames.set(1519479, { name: 'Jean-Philippe', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/prod/mpg_jersey_backup_0_30ff2e95d43ea9bc81b803fa79f2279c.png' });
+    mapPlayerNames.set(1519479, { name: 'Jean-Philippe', image: './img/maillots/jersey_pigs.png' });
     mapPlayerNames.set(6429841, { name: 'Stéphane', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
     mapPlayerNames.set(7143201, { name: 'Charlotte B.', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
     mapPlayerNames.set(7206496, { name: 'Leïla', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561645596440_temp.png' });
@@ -2151,7 +2155,7 @@ function farmersPlayers() {
     mapPlayerNames.set(5026495, { name: 'Mikael', image: 'https://s3.eu-west-1.amazonaws.com/image.mpg/prod/9dfc8e46-aac2-4301-ac6f-293a06cffc5c.png' });
     mapPlayerNames.set(7726375, { name: 'Cyrille', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1603363097448_temp.png' });
     mapPlayerNames.set(7931768, { name: 'Charlotte D.', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561645596440_temp.png' });
-    mapPlayerNames.set(13571261, { name: 'Aurore', image: 'https://s3-eu-west-3.amazonaws.com/jersey.mpg.football/back/jersey_0_1561645596440_temp.png' });
+    mapPlayerNames.set(13571261, { name: 'Aurore', image: './img/maillots/csc_toulouse.png' });
 
     return mapPlayerNames;
 }
