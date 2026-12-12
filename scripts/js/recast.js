@@ -25,6 +25,7 @@ let baseBonusDetails = new Map();
 let pairNumSelected = 1;
 
 let dataLeague;
+const historicalDivisionMatchesCache = new Map();
 
 let showAddons = false; // Indique si les buteurs et badges doivent être affichés dans le calendrier de la Ligue MPG
 
@@ -66,6 +67,74 @@ function getTeamManagerName(team, divisionNumber) {
         ?.find(division => String(division.seasonNum) === String(seasonNum) && division.divisionNum === divisionNumber)
         ?.teams?.find(leagueTeam => leagueTeam.teamNum === team.teamNum)
         ?.user?.name || 'Manager inconnu';
+}
+
+function getTimelineMatchStats(entry) {
+    const goalsFor = (entry.G || []).reduce((sum, goal) => (
+        sum + Object.values(goal || {}).reduce((goalSum, value) => goalSum + (Number(value) || 0), 0)
+    ), 0) + (entry.M?.length || 0);
+
+    return {
+        goalsFor,
+        goalsAgainst: (Number(entry.g) || 0) + (Number(entry.m) || 0),
+        isHome: entry.S === 'H'
+    };
+}
+
+function fetchHistoricalDivisionMatches(division) {
+    const divisionSeason = String(division.seasonNum);
+    const divisionNumber = Number(division.divisionNum);
+    const currentSeasonTeams = divisionSeason === String(seasonNum)
+        ? matches[divisionNumber - 1]?.division?.teams
+        : null;
+    if (currentSeasonTeams) return Promise.resolve(currentSeasonTeams);
+
+    const cacheKey = `${codeLeague}_${divisionSeason}_${divisionNumber}`;
+    if (!historicalDivisionMatchesCache.has(cacheKey)) {
+        const url = `https://api.mpgstats.fr/mpgleague/matches/${codeLeague}_${divisionSeason}_${divisionNumber}`;
+        const request = fetch(url).then(async response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+            if (!Array.isArray(data?.division?.teams)) {
+                throw new Error('Données de matchs absentes');
+            }
+            return data.division.teams;
+        }).catch(error => {
+            historicalDivisionMatchesCache.delete(cacheKey);
+            throw new Error(
+                `Saison ${divisionSeason}, division ${divisionNumber} : ${error.message}`,
+                { cause: error }
+            );
+        });
+        historicalDivisionMatchesCache.set(cacheKey, request);
+    }
+
+    return historicalDivisionMatchesCache.get(cacheKey);
+}
+
+async function loadLeagueMatchHistory() {
+    const divisionsToLoad = Array.from(new Map(
+        (dataLeague?.divisions || []).map(division => [
+            `${division.seasonNum}_${division.divisionNum}`,
+            division
+        ])
+    ).values());
+    const results = await Promise.allSettled(divisionsToLoad.map(async division => ({
+        division,
+        teams: await fetchHistoricalDivisionMatches(division)
+    })));
+
+    return {
+        divisions: results
+            .filter(result => result.status === 'fulfilled')
+            .map(result => result.value),
+        errors: results
+            .filter(result => result.status === 'rejected')
+            .map(result => result.reason)
+    };
 }
 
 function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
@@ -148,6 +217,196 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
     }
     nextMatchSection.appendChild(nextMatch);
 
+    const playedTimeline = (team.timeline || [])
+        .map((entry, index) => entry ? { entry, gameWeek: index + 1 } : null)
+        .filter(Boolean);
+    const getOpponentName = entry => (
+        divisionTeams.find(item => String(item.id) === String(entry.o))?.name || 'Adversaire inconnu'
+    );
+    const createMatchItem = ({ entry, gameWeek }, opponentName) => {
+        const { goalsFor, goalsAgainst, isHome } = getTimelineMatchStats(entry);
+        const item = document.createElement('li');
+        const day = document.createElement('span');
+        day.textContent = `J${gameWeek}`;
+        const matchup = document.createElement('span');
+        matchup.textContent = `${isHome ? 'vs' : '@'} ${opponentName}`;
+        const matchScore = document.createElement('strong');
+        matchScore.textContent = isHome
+            ? `${goalsFor} - ${goalsAgainst}`
+            : `${goalsAgainst} - ${goalsFor}`;
+        const result = document.createElement('span');
+        const resultLabel = entry.r === 'W' ? 'V' : entry.r === 'D' ? 'N' : entry.r === 'L' ? 'D' : '—';
+        const resultClass = entry.r === 'W' ? 'win' : entry.r === 'D' ? 'draw' : entry.r === 'L' ? 'loss' : 'unknown';
+        result.className = `team-profile-result team-profile-result-${resultClass}`;
+        result.textContent = resultLabel;
+        item.append(day, matchup, matchScore, result);
+        return item;
+    };
+
+    const headToHeadSection = document.createElement('section');
+    headToHeadSection.className = 'team-profile-section';
+    const headToHeadTitle = document.createElement('h3');
+    headToHeadTitle.textContent = 'Confrontations directes';
+    headToHeadSection.appendChild(headToHeadTitle);
+
+    const headToHeadControls = document.createElement('div');
+    headToHeadControls.className = 'team-head-to-head-controls';
+    const opponentLabel = document.createElement('label');
+    opponentLabel.htmlFor = 'teamHeadToHeadOpponent';
+    opponentLabel.textContent = 'Comparer avec';
+    const opponentSelect = document.createElement('select');
+    opponentSelect.id = 'teamHeadToHeadOpponent';
+    opponentSelect.className = 'division-pair-select team-head-to-head-select';
+    const opponents = divisionTeams.filter(item => (
+        String(item.id) !== String(team.id) && item.MPGuserId != null
+    ));
+    opponents.forEach(opponent => {
+        const option = document.createElement('option');
+        option.value = String(opponent.MPGuserId);
+        option.textContent = `${opponent.name} · 0 match`;
+        opponentSelect.appendChild(option);
+    });
+    headToHeadControls.append(opponentLabel, opponentSelect);
+    headToHeadSection.appendChild(headToHeadControls);
+
+    const headToHeadStatus = document.createElement('p');
+    headToHeadStatus.className = 'team-head-to-head-status';
+    headToHeadStatus.setAttribute('role', 'status');
+    headToHeadStatus.textContent = 'Chargement des confrontations sur toutes les saisons…';
+    headToHeadSection.appendChild(headToHeadStatus);
+
+    const headToHeadResult = document.createElement('div');
+    headToHeadResult.className = 'team-head-to-head-result';
+    headToHeadResult.setAttribute('aria-live', 'polite');
+    headToHeadSection.appendChild(headToHeadResult);
+
+    const currentManagerId = String(team.MPGuserId ?? '');
+    const currentSeasonMatches = playedTimeline.flatMap(match => {
+        const opponent = divisionTeams.find(item => String(item.id) === String(match.entry.o));
+        if (!opponent?.MPGuserId) return [];
+        return [{
+            ...match,
+            seasonNum: Number(seasonNum),
+            divisionNum: divisionNumber,
+            opponentManagerId: String(opponent.MPGuserId),
+            opponentName: opponent.name
+        }];
+    });
+    let headToHeadMatches = currentSeasonMatches;
+
+    const renderHeadToHead = () => {
+        const opponent = opponents.find(item => String(item.MPGuserId) === opponentSelect.value);
+        if (!opponent) {
+            const empty = document.createElement('p');
+            empty.textContent = 'Aucun autre manager disponible dans cette division.';
+            headToHeadResult.replaceChildren(empty);
+            return;
+        }
+
+        const matchesAgainstOpponent = headToHeadMatches
+            .filter(match => match.opponentManagerId === String(opponent.MPGuserId))
+            .sort((first, second) => (
+                second.seasonNum - first.seasonNum
+                || second.gameWeek - first.gameWeek
+                || second.divisionNum - first.divisionNum
+            ));
+        if (matchesAgainstOpponent.length === 0) {
+            const empty = document.createElement('p');
+            empty.textContent = `Aucune confrontation enregistrée contre ${opponent.name}.`;
+            headToHeadResult.replaceChildren(empty);
+            return;
+        }
+
+        const record = matchesAgainstOpponent.reduce((summary, { entry }) => {
+            const stats = getTimelineMatchStats(entry);
+            summary.played++;
+            summary.wins += entry.r === 'W' ? 1 : 0;
+            summary.draws += entry.r === 'D' ? 1 : 0;
+            summary.losses += entry.r === 'L' ? 1 : 0;
+            summary.goalsFor += stats.goalsFor;
+            summary.goalsAgainst += stats.goalsAgainst;
+            return summary;
+        }, { played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 });
+
+        const summary = document.createElement('dl');
+        summary.className = 'team-profile-stats team-head-to-head-stats';
+        [
+            ['Matchs', record.played],
+            ['Victoires', record.wins],
+            ['Nuls', record.draws],
+            ['Défaites', record.losses],
+            ['Buts', `${record.goalsFor} - ${record.goalsAgainst}`]
+        ].forEach(([label, value]) => {
+            const item = document.createElement('div');
+            const term = document.createElement('dt');
+            term.textContent = label;
+            const description = document.createElement('dd');
+            description.textContent = String(value);
+            item.append(term, description);
+            summary.appendChild(item);
+        });
+
+        const matchList = document.createElement('ol');
+        matchList.className = 'team-profile-form';
+        matchesAgainstOpponent.forEach(match => {
+            const matchItem = createMatchItem(match, match.opponentName || opponent.name);
+            matchItem.firstElementChild.textContent = `S${match.seasonNum} · D${match.divisionNum} · J${match.gameWeek}`;
+            matchList.appendChild(matchItem);
+        });
+        headToHeadResult.replaceChildren(summary, matchList);
+    };
+
+    opponentSelect.addEventListener('change', renderHeadToHead);
+    const lastOpponent = playedTimeline.slice().reverse()
+        .find(({ entry }) => opponents.some(item => String(item.id) === String(entry.o)));
+    const lastOpponentTeam = lastOpponent
+        && divisionTeams.find(item => String(item.id) === String(lastOpponent.entry.o));
+    if (lastOpponentTeam?.MPGuserId) opponentSelect.value = String(lastOpponentTeam.MPGuserId);
+    renderHeadToHead();
+
+    if (!currentManagerId) {
+        headToHeadStatus.textContent = 'Historique des saisons précédentes indisponible : identifiant du manager introuvable.';
+    } else {
+        loadLeagueMatchHistory().then(({ divisions: historicalDivisions, errors }) => {
+            const allMatches = [];
+            historicalDivisions.forEach(({ division: historicalDivision, teams }) => {
+                const teamsById = new Map(teams.map(historicalTeam => [String(historicalTeam.id), historicalTeam]));
+                teams.filter(historicalTeam => String(historicalTeam.MPGuserId) === currentManagerId)
+                    .forEach(historicalTeam => {
+                        (historicalTeam.timeline || []).forEach((entry, index) => {
+                            if (!entry) return;
+                            const historicalOpponent = teamsById.get(String(entry.o));
+                            if (!historicalOpponent?.MPGuserId) return;
+                            allMatches.push({
+                                entry,
+                                gameWeek: index + 1,
+                                seasonNum: Number(historicalDivision.seasonNum),
+                                divisionNum: Number(historicalDivision.divisionNum),
+                                opponentManagerId: String(historicalOpponent.MPGuserId),
+                                opponentName: historicalOpponent.name
+                            });
+                        });
+                    });
+            });
+            headToHeadMatches = allMatches;
+
+            opponents.forEach(opponent => {
+                const count = allMatches.filter(match => (
+                    match.opponentManagerId === String(opponent.MPGuserId)
+                )).length;
+                const option = Array.from(opponentSelect.options)
+                    .find(item => item.value === String(opponent.MPGuserId));
+                if (option) option.textContent = `${opponent.name} · ${count} ${count === 1 ? 'match' : 'matchs'}`;
+            });
+
+            headToHeadStatus.textContent = errors.length
+                ? `Historique partiel : ${errors.length} division${errors.length === 1 ? '' : 's'} n'a${errors.length === 1 ? '' : 'ont'} pas pu être chargée${errors.length === 1 ? '' : 's'}.`
+                : `Confrontations regroupées sur ${new Set(historicalDivisions.map(({ division }) => division.seasonNum)).size} saisons.`;
+            errors.forEach(error => console.error('Erreur de chargement des confrontations historiques :', error));
+            renderHeadToHead();
+        });
+    }
+
     const formSection = document.createElement('section');
     formSection.className = 'team-profile-section';
     const formTitle = document.createElement('h3');
@@ -155,10 +414,7 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
     formSection.appendChild(formTitle);
     const formList = document.createElement('ol');
     formList.className = 'team-profile-form';
-    const timeline = (team.timeline || [])
-        .map((entry, index) => entry ? { entry, gameWeek: index + 1 } : null)
-        .filter(Boolean)
-        .reverse();
+    const timeline = playedTimeline.slice().reverse();
 
     if (timeline.length === 0) {
         const empty = document.createElement('p');
@@ -166,33 +422,12 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
         formSection.appendChild(empty);
     } else {
         timeline.forEach(({ entry, gameWeek }) => {
-            const opponent = divisionTeams.find(item => String(item.id) === String(entry.o));
-            const goalsFor = (entry.G || []).reduce((sum, goal) => (
-                sum + Object.values(goal || {}).reduce((goalSum, value) => goalSum + (Number(value) || 0), 0)
-            ), 0) + (entry.M?.length || 0);
-            const goalsAgainst = (Number(entry.g) || 0) + (Number(entry.m) || 0);
-            const isHome = entry.S === 'H';
-            const score = isHome ? `${goalsFor} - ${goalsAgainst}` : `${goalsAgainst} - ${goalsFor}`;
-            const resultLabel = entry.r === 'W' ? 'V' : entry.r === 'D' ? 'N' : entry.r === 'L' ? 'D' : '—';
-            const resultClass = entry.r === 'W' ? 'win' : entry.r === 'D' ? 'draw' : entry.r === 'L' ? 'loss' : 'unknown';
-
-            const item = document.createElement('li');
-            const day = document.createElement('span');
-            day.textContent = `J${gameWeek}`;
-            const matchup = document.createElement('span');
-            matchup.textContent = `${isHome ? 'vs' : '@'} ${opponent?.name || 'Adversaire inconnu'}`;
-            const matchScore = document.createElement('strong');
-            matchScore.textContent = score;
-            const result = document.createElement('span');
-            result.className = `team-profile-result team-profile-result-${resultClass}`;
-            result.textContent = resultLabel;
-            item.append(day, matchup, matchScore, result);
-            formList.appendChild(item);
+            formList.appendChild(createMatchItem({ entry, gameWeek }, getOpponentName(entry)));
         });
         formSection.appendChild(formList);
     }
 
-    content.replaceChildren(title, manager, stats, nextMatchSection, formSection);
+    content.replaceChildren(title, manager, stats, nextMatchSection, headToHeadSection, formSection);
     teamProfileDialog.showModal();
 }
 

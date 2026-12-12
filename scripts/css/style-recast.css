@@ -629,6 +629,32 @@ body {
     color: #003d7a;
 }
 
+.team-head-to-head-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.team-head-to-head-select {
+    min-width: min(280px, 100%);
+}
+
+.team-head-to-head-status {
+    margin: 8px 0;
+    color: #66717e;
+    font-size: 0.9rem;
+}
+
+.team-head-to-head-result {
+    margin-top: 12px;
+}
+
+.team-head-to-head-stats {
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    margin-bottom: 12px;
+}
+
 .team-profile-form {
     display: flex;
     flex-direction: column;
@@ -1692,7 +1718,8 @@ html[data-theme="dark"] .team-profile-section h3 {
 html[data-theme="dark"] .dashboard-summary-card span,
 html[data-theme="dark"] .dashboard-team-details > span,
 html[data-theme="dark"] .team-profile-manager,
-html[data-theme="dark"] .team-profile-stats dt {
+html[data-theme="dark"] .team-profile-stats dt,
+html[data-theme="dark"] .team-head-to-head-status {
     color: #b4c0ce;
 }
 
