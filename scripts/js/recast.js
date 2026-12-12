@@ -28,9 +28,10 @@ let dataLeague;
 
 let showAddons = false; // Indique si les buteurs et badges doivent être affichés dans le calendrier de la Ligue MPG
 
-const isMobileWindow = /Mobi/i.test(window.navigator.userAgent);
+const isMobileWindow = window.matchMedia('(max-width: 768px)').matches || /Mobi/i.test(window.navigator.userAgent);
 
 let shirtPreviewDialog;
+let teamProfileDialog;
 
 function openShirtPreview(imageUrl, teamName) {
     if (!shirtPreviewDialog) {
@@ -55,6 +56,144 @@ function openShirtPreview(imageUrl, teamName) {
     previewImage.src = imageUrl;
     previewImage.alt = `Maillot de ${teamName}`;
     shirtPreviewDialog.showModal();
+}
+
+function getTeamManagerName(team, divisionNumber) {
+    const knownName = farmersPlayers().get(team.MPGuserId)?.name;
+    if (knownName) return knownName;
+
+    return dataLeague?.divisions
+        ?.find(division => String(division.seasonNum) === String(seasonNum) && division.divisionNum === divisionNumber)
+        ?.teams?.find(leagueTeam => leagueTeam.teamNum === team.teamNum)
+        ?.user?.name || 'Manager inconnu';
+}
+
+function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
+    if (!teamProfileDialog) {
+        teamProfileDialog = document.createElement('dialog');
+        teamProfileDialog.className = 'team-profile-dialog';
+
+        const panel = document.createElement('div');
+        panel.className = 'team-profile-panel';
+
+        const closeButton = document.createElement('button');
+        closeButton.className = 'team-profile-close';
+        closeButton.type = 'button';
+        closeButton.setAttribute('aria-label', 'Fermer la fiche équipe');
+        closeButton.textContent = '×';
+        closeButton.addEventListener('click', () => teamProfileDialog.close());
+
+        const content = document.createElement('div');
+        content.className = 'team-profile-content';
+        panel.append(closeButton, content);
+        teamProfileDialog.appendChild(panel);
+        teamProfileDialog.addEventListener('click', event => {
+            if (event.target === teamProfileDialog) teamProfileDialog.close();
+        });
+        document.body.appendChild(teamProfileDialog);
+    }
+
+    const content = teamProfileDialog.querySelector('.team-profile-content');
+    const title = document.createElement('h2');
+    title.id = 'team-profile-title';
+    title.textContent = team.name;
+    teamProfileDialog.setAttribute('aria-labelledby', title.id);
+
+    const manager = document.createElement('p');
+    manager.className = 'team-profile-manager';
+    manager.textContent = `Manager : ${getTeamManagerName(team, divisionNumber)}`;
+
+    const stats = document.createElement('dl');
+    stats.className = 'team-profile-stats';
+    const statEntries = [
+        ['Classement', `#${rank}`],
+        ['Points', team.points ?? '—'],
+        ['Victoires / nuls / défaites', `${team.win ?? 0} / ${team.draw ?? 0} / ${team.loss ?? 0}`],
+        ['Matchs joués', (team.timeline || []).filter(Boolean).length],
+        ['Buts réels', `${team.realGP ?? 0} marqués · ${team.realGC ?? 0} encaissés`],
+        ['Buts MPG', `${team.MPGGP ?? 0} marqués · ${team.MPGGC ?? 0} encaissés`]
+    ];
+    statEntries.forEach(([label, value]) => {
+        const item = document.createElement('div');
+        const term = document.createElement('dt');
+        term.textContent = label;
+        const description = document.createElement('dd');
+        description.textContent = String(value);
+        item.append(term, description);
+        stats.appendChild(item);
+    });
+
+    const nextMatchSection = document.createElement('section');
+    nextMatchSection.className = 'team-profile-section';
+    const nextMatchTitle = document.createElement('h3');
+    nextMatchTitle.textContent = 'Prochain match';
+    nextMatchSection.appendChild(nextMatchTitle);
+    const divisionIndex = divisionNumber - 1;
+    const upcoming = (calendarDiv[divisionIndex] || []).flatMap(day => {
+        if (day.isPlayed) return [];
+        return (day.matches || [])
+            .filter(match => [match[0], match[1]].some(teamNum => String(teamNum) === String(team.teamNum)))
+            .map(match => ({ day, match }));
+    })[0];
+    const nextMatch = document.createElement('p');
+    if (upcoming) {
+        const [homeNum, awayNum] = upcoming.match;
+        const isHome = String(homeNum) === String(team.teamNum);
+        const opponentNum = isHome ? awayNum : homeNum;
+        const opponent = divisionTeams.find(item => String(item.teamNum) === String(opponentNum));
+        const gameWeek = upcoming.day.gameWeek ?? upcoming.day.realGameWeek;
+        nextMatch.textContent = `Journée ${gameWeek ?? '—'} · ${isHome ? 'à domicile contre' : 'à l’extérieur contre'} ${opponent?.name || 'Adversaire inconnu'}`;
+    } else {
+        nextMatch.textContent = 'Aucun match à venir.';
+    }
+    nextMatchSection.appendChild(nextMatch);
+
+    const formSection = document.createElement('section');
+    formSection.className = 'team-profile-section';
+    const formTitle = document.createElement('h3');
+    formTitle.textContent = 'Tous les matchs joués';
+    formSection.appendChild(formTitle);
+    const formList = document.createElement('ol');
+    formList.className = 'team-profile-form';
+    const timeline = (team.timeline || [])
+        .map((entry, index) => entry ? { entry, gameWeek: index + 1 } : null)
+        .filter(Boolean)
+        .reverse();
+
+    if (timeline.length === 0) {
+        const empty = document.createElement('p');
+        empty.textContent = 'Aucun résultat disponible.';
+        formSection.appendChild(empty);
+    } else {
+        timeline.forEach(({ entry, gameWeek }) => {
+            const opponent = divisionTeams.find(item => String(item.id) === String(entry.o));
+            const goalsFor = (entry.G || []).reduce((sum, goal) => (
+                sum + Object.values(goal || {}).reduce((goalSum, value) => goalSum + (Number(value) || 0), 0)
+            ), 0) + (entry.M?.length || 0);
+            const goalsAgainst = (Number(entry.g) || 0) + (Number(entry.m) || 0);
+            const isHome = entry.S === 'H';
+            const score = isHome ? `${goalsFor} - ${goalsAgainst}` : `${goalsAgainst} - ${goalsFor}`;
+            const resultLabel = entry.r === 'W' ? 'V' : entry.r === 'D' ? 'N' : entry.r === 'L' ? 'D' : '—';
+            const resultClass = entry.r === 'W' ? 'win' : entry.r === 'D' ? 'draw' : entry.r === 'L' ? 'loss' : 'unknown';
+
+            const item = document.createElement('li');
+            const day = document.createElement('span');
+            day.textContent = `J${gameWeek}`;
+            const matchup = document.createElement('span');
+            matchup.textContent = `${isHome ? 'vs' : '@'} ${opponent?.name || 'Adversaire inconnu'}`;
+            const matchScore = document.createElement('strong');
+            matchScore.textContent = score;
+            const result = document.createElement('span');
+            result.className = `team-profile-result team-profile-result-${resultClass}`;
+            result.textContent = resultLabel;
+            item.append(day, matchup, matchScore, result);
+            formList.appendChild(item);
+        });
+        formSection.appendChild(formList);
+    }
+
+    content.replaceChildren(title, manager, stats, nextMatchSection, formSection);
+    teamProfileDialog.showModal();
 }
 
 function initializeThemeToggle() {
@@ -238,10 +377,12 @@ function createDivisionPairs() {
             <div class="divisions">
                 <div id="div${div1}" class="division">
                     <h2 id="divisionTitle${div1}"></h2>
-                    <table id="division${div1}" class="classement-table">
-                        <thead>${theadHTML}</thead>
-                        <tbody id="classementBodyDiv${div1}"></tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table id="division${div1}" class="classement-table standings-table">
+                            <thead>${theadHTML}</thead>
+                            <tbody id="classementBodyDiv${div1}"></tbody>
+                        </table>
+                    </div>
                 </div>
         `;
 
@@ -249,10 +390,12 @@ function createDivisionPairs() {
             html += `
                 <div id="div${div2}" class="division">
                     <h2 id="divisionTitle${div2}"></h2>
-                    <table id="division${div2}" class="classement-table">
-                        <thead>${theadHTML}</thead>
-                        <tbody id="classementBodyDiv${div2}"></tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table id="division${div2}" class="classement-table standings-table">
+                            <thead>${theadHTML}</thead>
+                            <tbody id="classementBodyDiv${div2}"></tbody>
+                        </table>
+                    </div>
                 </div>
             `;
         }
@@ -273,34 +416,38 @@ function createDivisionPairs() {
             <div class="divisions">
                 <div id="bnDiv${div1}" class="division">
                     <h2 id="bonusDivisionTitle${div1}"></h2>
-                    <table id="bonusDivision${div1}" class="classement-table">
-                        <thead>
-                            <tr>
-                                <th>Equipe</th>
-                                <th>Disponibles</th>
-                                <th>Joués</th>
-                                <th>Encaissés</th>
-                            </tr>
-                        </thead>
-                        <tbody id="bonusBodyDiv${div1}"></tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table id="bonusDivision${div1}" class="classement-table bonus-table">
+                            <thead>
+                                <tr>
+                                    <th>Equipe</th>
+                                    <th>Disponibles</th>
+                                    <th>Joués</th>
+                                    <th>Encaissés</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bonusBodyDiv${div1}"></tbody>
+                        </table>
+                    </div>
                 </div>
         `;
         if (div2) {
             htmlBonus += `
                 <div id="bnDiv${div2}" class="division">
                     <h2 id="bonusDivisionTitle${div2}"></h2>
-                    <table id="bonusDivision${div2}" class="classement-table">
-                        <thead>
-                            <tr>
-                                <th>Equipe</th>
-                                <th>Disponibles</th>
-                                <th>Joués</th>
-                                <th>Encaissés</th>
-                            </tr>
-                        </thead>
-                        <tbody id="bonusBodyDiv${div2}"></tbody>
-                    </table>
+                    <div class="table-scroll">
+                        <table id="bonusDivision${div2}" class="classement-table bonus-table">
+                            <thead>
+                                <tr>
+                                    <th>Equipe</th>
+                                    <th>Disponibles</th>
+                                    <th>Joués</th>
+                                    <th>Encaissés</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bonusBodyDiv${div2}"></tbody>
+                        </table>
+                    </div>
                 </div>
             `;
         }
@@ -446,6 +593,7 @@ function createDivisionPairs() {
         try {
             await Promise.all(promises);
             opt.dataset.loaded = 'true';
+            renderDashboard();
         } catch (err) {
             console.error('Erreur de chargement de la paire de divisions :', err);
         } finally {
@@ -878,6 +1026,138 @@ async function loadDivisionData(divisionNumber, urls) {
     }
 }
 
+function renderDashboard() {
+    const root = document.getElementById('dashboardContent');
+    if (!root) return;
+    root.replaceChildren();
+
+    const loadedDivisions = divisions
+        .map(divisionNumber => ({
+            divisionNumber,
+            data: matches[divisionNumber - 1]?.division
+        }))
+        .filter(item => Array.isArray(item.data?.teams) && item.data.teams.length > 0);
+
+    const intro = document.createElement('section');
+    intro.className = 'dashboard-hero';
+    const title = document.createElement('h2');
+    title.textContent = 'Tableau de bord';
+    const subtitle = document.createElement('p');
+
+    let dtlLibelle = `${dataLeague.name} / Saison ${seasonNum}`;
+    if (nbDivisionsForSeason > 1)
+        dtlLibelle += ` (${nbDivisionsForSeason} divisions)`;
+    subtitle.textContent = dtlLibelle;
+
+    intro.append(title, subtitle);
+
+    const actions = document.createElement('div');
+    actions.className = 'dashboard-actions';
+    [
+        ['Voir le classement', 'classement'],
+        ['Voir les résultats', 'results'],
+        ['Ouvrir le mercato', 'mercato']
+    ].forEach(([label, tabName]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dashboard-action';
+        button.dataset.dashboardTab = tabName;
+        button.textContent = label;
+        actions.appendChild(button);
+    });
+    intro.appendChild(actions);
+    root.appendChild(intro);
+
+    const totalTeams = loadedDivisions.reduce((sum, item) => sum + item.data.teams.length, 0);
+    const currentRound = loadedDivisions.reduce(
+        (max, item) => Math.max(max, Number(item.data.leagueDayScan) || 0),
+        0
+    );
+    const summary = document.createElement('div');
+    summary.className = 'dashboard-summary-grid';
+    [
+        ['Divisions chargées', loadedDivisions.length],
+        ['Managers suivis', totalTeams],
+        ['Journée jouée', currentRound ? `J${currentRound}` : '—']
+    ].forEach(([label, value]) => {
+        const card = document.createElement('article');
+        card.className = 'dashboard-summary-card';
+        const valueElement = document.createElement('strong');
+        valueElement.textContent = String(value);
+        const labelElement = document.createElement('span');
+        labelElement.textContent = label;
+        card.append(valueElement, labelElement);
+        summary.appendChild(card);
+    });
+    root.appendChild(summary);
+
+    const divisionGrid = document.createElement('div');
+    divisionGrid.className = 'dashboard-division-grid';
+    loadedDivisions.forEach(({ divisionNumber, data }) => {
+        const teams = data.teams.slice().sort((a, b) => (a.poolRank ?? Infinity) - (b.poolRank ?? Infinity));
+        const card = document.createElement('section');
+        card.className = 'dashboard-division-card';
+
+        const heading = document.createElement('div');
+        heading.className = 'dashboard-division-heading';
+        const divisionTitle = document.createElement('h3');
+        divisionTitle.textContent = data.name && data.name !== 'undefined' ? data.name : `Division ${divisionNumber}`;
+        const roundBadge = document.createElement('span');
+        roundBadge.className = 'dashboard-round-badge';
+        roundBadge.textContent = data.leagueDayScan ? `J${data.leagueDayScan}` : `${teams.length} équipes`;
+        heading.append(divisionTitle, roundBadge);
+        card.appendChild(heading);
+
+        const leadTitle = document.createElement('h4');
+        leadTitle.textContent = 'Les mieux classés';
+        card.appendChild(leadTitle);
+
+        const leaderboard = document.createElement('ol');
+        leaderboard.className = 'dashboard-leaderboard';
+        teams.slice(0, 3).forEach((team, index) => {
+            const row = document.createElement('li');
+            const rank = document.createElement('span');
+            rank.className = 'dashboard-rank';
+            rank.textContent = String(index + 1);
+            const details = document.createElement('div');
+            details.className = 'dashboard-team-details';
+            const profileButton = document.createElement('button');
+            profileButton.type = 'button';
+            profileButton.className = 'dashboard-team-link';
+            profileButton.textContent = team.name;
+            profileButton.addEventListener('click', () => {
+                openTeamProfile(team, divisionNumber, index + 1, teams);
+            });
+            const manager = document.createElement('span');
+            manager.textContent = getTeamManagerName(team, divisionNumber);
+            details.append(profileButton, manager);
+            const points = document.createElement('strong');
+            points.textContent = `${team.points ?? 0} pts`;
+            row.append(rank, details, points);
+            leaderboard.appendChild(row);
+        });
+        card.appendChild(leaderboard);
+
+        divisionGrid.appendChild(card);
+    });
+
+    if (loadedDivisions.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'dashboard-empty';
+        empty.textContent = 'Les informations de classement apparaîtront ici dès que les données de la ligue seront chargées.';
+        divisionGrid.appendChild(empty);
+    }
+    root.appendChild(divisionGrid);
+}
+
+document.getElementById('dashboardContent')?.addEventListener('click', event => {
+    const action = event.target.closest('[data-dashboard-tab]');
+    if (!action) return;
+    const tabButton = Array.from(document.querySelectorAll('.tab-button'))
+        .find(button => button.dataset.tab === action.dataset.dashboardTab);
+    tabButton?.click();
+});
+
 const ringElement = '<span class="badge"><img src="./img/png/ring.png" style="vertical-align: bottom; width: 20px"/></span>';
 const spoonElement = '<span class="badge"><img src="./img/png/spoon.png" style="vertical-align: bottom; width: 40px"/></span>';
 
@@ -1258,7 +1538,7 @@ class ExpandableTable {
             <td class="position${positionClass}"><span>${position}${variationImg}</span></td>
             <td class="joueur-name" title="${bonusFormates}">
                 <span class="team-name-with-shirt">${farmerPlayer ? `<button class="club-shirt-button" type="button" aria-label="Agrandir le maillot de ${mpgTeam.name}"><img class="club-shirt" src="${farmerPlayer.image}" alt=""></button>` : ''}
-                    <span>${mpgTeam.name}</span>
+                    <button class="team-profile-open" type="button" aria-label="Ouvrir la fiche de ${mpgTeam.name}">${mpgTeam.name}</button>
                 </span>
                 <br>${playerName !== '' && '<span class="joueur-name-real">' + playerName + '</span>'}${ring}${spoon}</td>
             <td style="text-align: center"><span class="points">${mpgTeam.points}</span></td>
@@ -1477,6 +1757,51 @@ class ExpandableTable {
         const containerMercato = document.createElement('div');
         containerMercato.id = `mercato-${this.divNum}`;
 
+        const comparison = document.createElement('section');
+        comparison.className = 'player-comparison';
+        comparison.setAttribute('aria-labelledby', `player-comparison-title-${this.divNum}`);
+
+        const comparisonTitle = document.createElement('h3');
+        comparisonTitle.id = `player-comparison-title-${this.divNum}`;
+        comparisonTitle.textContent = 'Comparateur de joueurs';
+        comparison.appendChild(comparisonTitle);
+
+        const comparisonHelp = document.createElement('p');
+        comparisonHelp.className = 'player-comparison-help';
+        comparisonHelp.textContent = 'Sélectionnez 2 ou 3 joueurs dans le tableau pour comparer leurs statistiques.';
+        comparison.appendChild(comparisonHelp);
+
+        const comparisonActions = document.createElement('div');
+        comparisonActions.className = 'player-comparison-actions';
+
+        const compareButton = document.createElement('button');
+        compareButton.className = 'player-comparison-button';
+        compareButton.type = 'button';
+        compareButton.textContent = 'Comparer la sélection';
+        compareButton.disabled = true;
+        comparisonActions.appendChild(compareButton);
+
+        const clearButton = document.createElement('button');
+        clearButton.className = 'player-comparison-clear';
+        clearButton.type = 'button';
+        clearButton.textContent = 'Effacer';
+        clearButton.disabled = true;
+        comparisonActions.appendChild(clearButton);
+
+        const comparisonStatus = document.createElement('span');
+        comparisonStatus.className = 'player-comparison-status';
+        comparisonStatus.setAttribute('aria-live', 'polite');
+        comparisonStatus.textContent = '0/3 joueur sélectionné';
+        comparisonActions.appendChild(comparisonStatus);
+        comparison.appendChild(comparisonActions);
+
+        const comparisonResult = document.createElement('div');
+        comparisonResult.className = 'player-comparison-result';
+        comparisonResult.setAttribute('aria-live', 'polite');
+        comparisonResult.hidden = true;
+        comparison.appendChild(comparisonResult);
+        containerMercato.appendChild(comparison);
+
         const containerFilters = document.createElement('div');
         containerFilters.id = `mercato-filters-${this.divNum}`;
         containerFilters.className = 'mercato-filter-selector';
@@ -1526,24 +1851,25 @@ class ExpandableTable {
         containerFilters.appendChild(filterTurnDiv);
 
         const table = document.createElement('table');
-        table.className = 'classement-table';
+        table.className = 'classement-table mercato-table';
 
         let tableHTML = `
             <thead>
                 <tr>
-                    <th style="vertical-align: top; padding-right: 10px;width: 25%">Joueur (poste)</th>
-                    <th style="vertical-align: top; padding-right: 10px;width: 25%">Acheteur</th>
-                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 12%">Achat (M€)<br>Cote (M€)</th>
-                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 11%">Buts réels<br>Buts MPG</th>
-                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 11%">M€/but</th>
-                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 6%">Nb enchères</th>
+                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 7%">Comparer</th>
+                    <th style="vertical-align: top; padding-right: 10px;width: 23%">Joueur (poste)</th>
+                    <th style="vertical-align: top; padding-right: 10px;width: 22%">Acheteur</th>
+                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 11%">Achat (M€)<br>Cote (M€)</th>
+                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 10%">Buts réels<br>Buts MPG</th>
+                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 10%">M€/but</th>
+                    <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 7%">Nb enchères</th>
                     <th style="text-align: center; vertical-align: top; padding-right: 10px;width: 10%">Note moyenne</th>
                 </tr>
             </thead>
             <tbody>
         `;
 
-        mercatos[this.divNum - 1]?.forEach(currentPl => {
+        mercatos[this.divNum - 1]?.forEach((currentPl, playerIndex) => {
             // Concaténer le prénom et le nom du joueur, en gérant les cas où le prénom pourrait être manquant
             let playerName = currentPl.player.firstname ? currentPl.player.firstname + ' ' : '';
             playerName += currentPl.player.name + ' (' + currentPl.player.fullplace + ')';        
@@ -1563,6 +1889,9 @@ class ExpandableTable {
 
             tableHTML += `
                 <tr>
+                    <td class="player-comparison-select">
+                        <input type="checkbox" data-player-index="${playerIndex}">
+                    </td>
                     <td><div>${playerName}</div></td>
                     <td title="Tour ${currentPl.mercatoTurn}"><div>${currentPl.MPGteam.name}</div></td>
                     <td><div style="text-align: center">${currentPl.priceBuy}<br>${cote}</div></td>
@@ -1576,7 +1905,128 @@ class ExpandableTable {
 
         tableHTML += `</tbody>`;
         table.innerHTML += tableHTML;
-        containerMercato.appendChild(table);
+        const tableWrapper = document.createElement('div');
+        tableWrapper.className = 'mercato-table-wrap';
+        tableWrapper.appendChild(table);
+        containerMercato.appendChild(tableWrapper);
+
+        const playerCheckboxes = Array.from(table.querySelectorAll('input[data-player-index]'));
+        const selectedPlayers = new Set();
+        const formatValue = (value, suffix = '') => {
+            if (value === null || value === undefined || value === '') return '—';
+            const number = Number(value);
+            return Number.isFinite(number)
+                ? `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(number)}${suffix}`
+                : String(value);
+        };
+        const getPlayerName = player => {
+            const name = [player?.player?.firstname, player?.player?.name].filter(Boolean).join(' ');
+            return name || 'Joueur inconnu';
+        };
+
+        const updateComparisonSelection = () => {
+            const count = selectedPlayers.size;
+            comparisonStatus.textContent = `${count}/3 joueur${count > 1 ? 's' : ''} sélectionné${count > 1 ? 's' : ''}`;
+            compareButton.disabled = count < 2;
+            clearButton.disabled = count === 0;
+            playerCheckboxes.forEach(checkbox => {
+                checkbox.disabled = count >= 3 && !checkbox.checked;
+            });
+            comparisonResult.hidden = true;
+            comparisonResult.replaceChildren();
+        };
+
+        playerCheckboxes.forEach(checkbox => {
+            const playerIndex = Number(checkbox.dataset.playerIndex);
+            checkbox.setAttribute(
+                'aria-label',
+                `Comparer ${getPlayerName(mercatos[this.divNum - 1][playerIndex])}`
+            );
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) selectedPlayers.add(playerIndex);
+                else selectedPlayers.delete(playerIndex);
+                updateComparisonSelection();
+            });
+        });
+
+        compareButton.addEventListener('click', () => {
+            const players = [...selectedPlayers].map(index => mercatos[this.divNum - 1][index]);
+            if (players.length < 2 || players.length > 3) return;
+
+            const comparisonTable = document.createElement('table');
+            comparisonTable.className = 'classement-table player-comparison-table';
+            const thead = document.createElement('thead');
+            const headerRow = document.createElement('tr');
+            const labelHeader = document.createElement('th');
+            labelHeader.scope = 'col';
+            labelHeader.textContent = 'Statistique';
+            headerRow.appendChild(labelHeader);
+            players.forEach(player => {
+                const header = document.createElement('th');
+                header.scope = 'col';
+                header.textContent = getPlayerName(player);
+                headerRow.appendChild(header);
+            });
+            thead.appendChild(headerRow);
+            comparisonTable.appendChild(thead);
+
+            const metrics = [
+                ['Poste', player => player.player?.fullplace || '—'],
+                ['Acheteur', player => player.MPGteam?.name || '—'],
+                ['Prix d’achat', player => formatValue(player.priceBuy, ' M€')],
+                ['Cote', player => formatValue(player.player?.ratings?.[0]?.rate, ' M€')],
+                ['Buts réels', player => formatValue(player.nbGoal)],
+                ['Buts MPG', player => formatValue(player.nbMPG)],
+                ['Matchs joués', player => formatValue(Number(player.nbTitu || 0) + Number(player.nbRemp || 0))],
+                ['Enchères', player => formatValue(player.mercatoNbBids)],
+                ['Note moyenne', player => {
+                    const matchesPlayed = Number(player.nbTitu || 0) + Number(player.nbRemp || 0);
+                    return matchesPlayed > 0
+                        ? formatValue(((Number(player.sumNoteTitu) || 0) + (Number(player.sumNoteRemp) || 0)) / matchesPlayed)
+                        : '—';
+                }],
+                ['Coût par but', player => {
+                    const goals = Number(player.nbGoal || 0) + Number(player.nbMPG || 0);
+                    const price = Number(player.priceBuy);
+                    return goals > 0 && Number.isFinite(price)
+                        ? formatValue(price / goals, ' M€/but')
+                        : '—';
+                }]
+            ];
+            const tbody = document.createElement('tbody');
+            metrics.forEach(([label, getValue]) => {
+                const row = document.createElement('tr');
+                const heading = document.createElement('th');
+                heading.scope = 'row';
+                heading.textContent = label;
+                row.appendChild(heading);
+                players.forEach(player => {
+                    const cell = document.createElement('td');
+                    cell.textContent = getValue(player);
+                    row.appendChild(cell);
+                });
+                tbody.appendChild(row);
+            });
+            comparisonTable.appendChild(tbody);
+
+            const comparisonTableWrapper = document.createElement('div');
+            comparisonTableWrapper.className = 'player-comparison-table-wrap';
+            comparisonTableWrapper.appendChild(comparisonTable);
+
+            const resultTitle = document.createElement('h4');
+            resultTitle.textContent = 'Comparaison';
+            comparisonResult.replaceChildren(resultTitle, comparisonTableWrapper);
+            comparisonResult.hidden = false;
+        });
+
+        clearButton.addEventListener('click', () => {
+            selectedPlayers.clear();
+            playerCheckboxes.forEach(checkbox => {
+                checkbox.checked = false;
+                checkbox.disabled = false;
+            });
+            updateComparisonSelection();
+        });
 
         // --- tri des colonnes ---
         const sortStates = new Map(); // clé=indice colonne, valeur=asc/desc
@@ -1592,7 +2042,7 @@ class ExpandableTable {
                 const aText = a.cells[colIndex].textContent.trim();
                 const bText = b.cells[colIndex].textContent.trim();
 
-                if (colIndex >= 2) { // tri numérique pour les colonnes à partir de "Achat"
+                if (colIndex >= 3) { // tri numérique pour les colonnes à partir de "Achat"
                     const aNum = parseFloat(aText);
                     const bNum = parseFloat(bText);
                     if (!isNaN(aNum) && !isNaN(bNum)) {
@@ -1608,6 +2058,7 @@ class ExpandableTable {
         };
 
         headers.forEach((th, index) => {
+            if (index === 0) return;
             th.style.cursor = 'pointer';
             th.addEventListener('click', () => sortRows(index));
         });
@@ -1620,7 +2071,7 @@ class ExpandableTable {
             const rows = tbody.querySelectorAll('tr');
             
             rows.forEach(row => {
-                const buyerCell = row.cells[1]; // Colonne Acheteur
+                const buyerCell = row.cells[2]; // Colonne Acheteur
                 const buyerText = buyerCell ? buyerCell.textContent : '';
                 
                 // Vérifier le filtre sur l'acheteur
@@ -1801,6 +2252,18 @@ class ExpandableTable {
                 const team = this.data.teams.find(item => item.id === parseInt(row?.getAttribute('data-row-id')));
                 if (team) {
                     openShirtPreview(shirtButton.querySelector('.club-shirt').src, team.name);
+                }
+                return;
+            }
+            const profileButton = e.target.closest('.team-profile-open');
+            if (profileButton) {
+                e.stopPropagation();
+                const row = profileButton.closest('.data-row');
+                const rowId = row?.getAttribute('data-row-id');
+                const team = this.data.teams.find(item => String(item.id) === String(rowId));
+                if (team) {
+                    const rank = this.data.teams.findIndex(item => String(item.id) === String(rowId)) + 1;
+                    openTeamProfile(team, this.divNum, rank, this.data.teams);
                 }
                 return;
             }
@@ -2051,7 +2514,7 @@ async function fetchMpgLeague() {
                 season_fr1 = `${seasonStartYear}-${seasonEndYear.toString().slice(-2)}`;
             }
 
-            displayLeague(dataLeague);
+            // displayLeague(dataLeague);
         }
     } catch (error) {
         contentDisplay(); // Afficher le contenu même en cas d'erreur
@@ -2089,12 +2552,12 @@ function loadLeague(newLeagueCode) {
     fetchMpgLeague()
         .then(() => fetchLigue1Matches())
         .then(() => {
-            // Basculer vers l'onglet Classement
+            // Basculer vers le tableau de bord
             document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
             document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
-            const classementTabButton = document.querySelector('.tab-button[data-tab="classement"]');
-            classementTabButton.classList.add('active');
-            document.getElementById('classement-tab').classList.add('active');
+            const dashboardTabButton = document.querySelector('.tab-button[data-tab="dashboard"]');
+            dashboardTabButton.classList.add('active');
+            document.getElementById('dashboard-tab').classList.add('active');
 
             nbPlayers = 0;
             mapBonusTargeted.clear();

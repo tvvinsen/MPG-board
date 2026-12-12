@@ -22,45 +22,48 @@
 
 <body class="scroller">
     <div class="container">
-        <div class="header">
-            <table style="width: 100%;">
-                <td style="width: 10%;">
-                    <a href="https://ligue1.com/fr/competitions/ligue1mcdonalds?tab=standings" target="_blank" rel="noopener noreferrer">
-                        <img src="https://ligue1.com/images/Logo_Ligue1.webp" style="width: 70%" />
-                    </a>
-                </td>
-                <td>
-                    <h1 id="leagueTitle"></h1>
-                </td>
-                <td style="width: 10%;">
-                    <a href="https://www.monpetitgazon.com/" target="_blank" rel="noopener noreferrer">
-                        <img src="./img/png/logo_2025_white.png" style="width: 70%" />
-                    </a>
-                </td>
-            </table>
-        </div>
+        <div class="sticky-header">
+            <div class="header">
+                <table style="width: 100%;">
+                    <td style="width: 10%;">
+                        <a href="https://ligue1.com/fr/competitions/ligue1mcdonalds?tab=standings" target="_blank" rel="noopener noreferrer">
+                            <img src="https://ligue1.com/images/Logo_Ligue1.webp" style="width: 70%" />
+                        </a>
+                    </td>
+                    <td>
+                        <h1 id="xxleagueTitle">MPG Recast</h1>
+                    </td>
+                    <td style="width: 10%;">
+                        <a href="https://www.monpetitgazon.com/" target="_blank" rel="noopener noreferrer">
+                            <img src="./img/png/logo_2025_white.png" style="width: 70%" />
+                        </a>
+                    </td>
+                </table>
+            </div>
 
-        <!-- Navigation par onglets avec sous-menu -->
-        <div class="tabs-container">
-            <ul class="tabs">
-                <li class="tab-item">
-                    <button class="tab-button" data-tab="ligue">⚽ Ligue MPG</button>
-                    <div class="submenu">
-                        <button class="tab-button active" data-tab="classement">📊 Classement</button>
-                        <button class="tab-button" data-tab="bonus">🎁 Bonus</button>
-                        <button class="tab-button" data-tab="results">📆 Calendrier</button>
-                        <button class="tab-button" data-tab="mercato">👥 Mercato</button>
-                        <button class="tab-button" data-tab="stats">📈 Évolution</button>
-                        <button class="tab-button" data-tab="cfg">⚙️ Configuration</button>
-                    </div>
-                </li>
-                <li class="tab-item">
-                    <button onclick="displayFrenchLigueCalendar()" id="calendar" class="tab-button" data-tab="calendrier">📆 Calendriers</button>
-                </li>
-            </ul>
-            <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le mode sombre" aria-pressed="false">
-                🌙 Mode sombre
-            </button>
+            <!-- Navigation par onglets avec sous-menu -->
+            <div class="tabs-container">
+                <ul class="tabs">
+                    <li class="tab-item">
+                        <button class="tab-button" data-tab="ligue">⚽ Ligue MPG</button>
+                        <div class="submenu">
+                            <button class="tab-button active" data-tab="dashboard">🏠 Tableau de bord</button>
+                            <button class="tab-button" data-tab="classement">📊 Classement</button>
+                            <button class="tab-button" data-tab="bonus">🎁 Bonus</button>
+                            <button class="tab-button" data-tab="results">📆 Calendrier</button>
+                            <button class="tab-button" data-tab="mercato">👥 Mercato</button>
+                            <button class="tab-button" data-tab="stats">📈 Évolution</button>
+                            <button class="tab-button" data-tab="cfg">⚙️ Configuration</button>
+                        </div>
+                    </li>
+                    <li class="tab-item">
+                        <button onclick="displayFrenchLigueCalendar()" id="calendar" class="tab-button" data-tab="calendrier">📆 Calendriers</button>
+                    </li>
+                </ul>
+                <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le mode sombre" aria-pressed="false">
+                    🌙 Mode sombre
+                </button>
+            </div>
         </div>
 
         <div id="loading" class="loading">
@@ -87,8 +90,13 @@
         </div>
 
         <div id="content" style="display: none;">
+            <!-- Tableau de bord -->
+            <div id="dashboard-tab" class="tab-content active">
+                <div id="dashboardContent" class="dashboard-content"></div>
+            </div>
+
             <!-- Onglet Classement -->
-            <div id="classement-tab" class="tab-content active">
+            <div id="classement-tab" class="tab-content">
                 <div class="div-classement-select">
                     <div class="division-tab-select-classement" stype="display: flex;">
                         <div class="division-tab-select"></div>
