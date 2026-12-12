@@ -1418,7 +1418,9 @@ body {
     border-radius: 6px;
     font-size: 12px;
     line-height: 1.4;
-    white-space: nowrap;
+    max-width: calc(100% - 8px);
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
     opacity: 0;
     transform: translateY(4px);
     transition: opacity 0.1s ease, transform 0.1s ease;

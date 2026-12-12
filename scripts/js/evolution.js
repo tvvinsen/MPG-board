@@ -1,10 +1,8 @@
 // =====================================================================
 // Évolution du classement — onglet "📈 Évolution"
 // -----------------------------------------------------------------------
-// Reconstitue le classement journée par journée à partir de la timeline
-// de chaque équipe (déjà chargée par recast.js dans `expandableTables`),
-// puis affiche une courbe SVG (pas de dépendance externe) : une ligne par
-// équipe, position 1 en haut, avec légende interactive et tooltip.
+// Reconstitue les positions intermédiaires depuis les résultats historiques
+// et affiche une courbe SVG sans dépendance.
 // =====================================================================
 
 const EVOLUTION_COLORS = [
@@ -14,53 +12,91 @@ const EVOLUTION_COLORS = [
 ];
 
 /**
- * Reconstitue l'historique de classement d'une division à partir de la
- * timeline de chaque équipe (mêmes données que celles utilisées pour les
- * "5 derniers résultats" dans l'onglet Classement).
+ * Reconstitue les classements cumulés à chaque journée depuis les résultats.
  *
- * @param {Array} teams - matchesData.division.teams (avec .id, .name, .timeline)
+ * @param {Array} teams - matchesData.division.teams
+ * @param {Array} liveStandings - Classements précédents et actuels par équipe
  * @returns {Array<{day:number, positions:Object<string,number>}>}
  */
-function computeStandingsHistory(teams) {
-    if (!teams || teams.length === 0) return [];
+function computeStandingsHistory(teams, liveStandings) {
+    if (!teams?.length) return [];
 
     const nbDays = teams.reduce(
-        (max, t) => Math.max(max, (t.timeline || []).length),
+        (max, team) => Math.max(max, (team.timeline || []).length),
         0
     );
-    if (nbDays === 0) return [];
-
-    const cumPoints = new Map(teams.map(t => [t.id, 0]));
-    const cumDiff = new Map(teams.map(t => [t.id, 0]));
+    const cumulative = new Map(teams.map(team => [
+        team.id,
+        { points: 0, goalsFor: 0, goalsAgainst: 0 }
+    ]));
     const history = [];
 
     for (let day = 0; day < nbDays; day++) {
+        let hasPlayedMatch = false;
         teams.forEach(team => {
-            const entry = team.timeline[day];
-            if (!entry) return;
-            
-            const pts = entry.r === 'W' ? 3 : entry.r === 'D' ? 1 : 0;
-            cumPoints.set(team.id, (cumPoints.get(team.id) || 0) + pts);
+            const entry = team.timeline?.[day];
+            if (!entry || !['W', 'D', 'L'].includes(entry.r)) return;
 
-            let butsGP = entry.G?.flatMap(o => Object.values(o)).reduce((a, b) => a + b, 0) || 0;
-            butsGP += entry.M?.length || 0;
-            const butsGC = (entry.g || 0) + (entry.m || 0);
-            cumDiff.set(team.id, (cumDiff.get(team.id) || 0) + (butsGP - butsGC));
+            hasPlayedMatch = true;
+            const totals = cumulative.get(team.id);
+            totals.points += entry.r === 'W' ? 3 : entry.r === 'D' ? 1 : 0;
+            const goalsFor = entry.i === undefined || entry.i === null ? NaN : Number(entry.i);
+            const goalsAgainst = entry.t === undefined || entry.t === null ? NaN : Number(entry.t);
+            totals.goalsFor += Number.isFinite(goalsFor)
+                ? goalsFor
+                : (entry.G?.flatMap(goals => Object.values(goals)).reduce((sum, goals) => sum + goals, 0) || 0)
+                    + (entry.M?.length || 0);
+            totals.goalsAgainst += Number.isFinite(goalsAgainst)
+                ? goalsAgainst
+                : (Number(entry.g) || 0) + (Number(entry.m) || 0);
         });
 
-        // Tri : points cumulés desc, puis différence de buts cumulée desc
-        // (approximation raisonnable des règles de départage MPG)
+        if (!hasPlayedMatch) continue;
+
         const ranking = teams
-            .map(t => ({
-                id: t.id,
-                points: cumPoints.get(t.id) || 0,
-                diff: cumDiff.get(t.id) || 0,
-            }))
-            .sort((a, b) => b.points - a.points || b.diff - a.diff);
+            .map(team => {
+                const totals = cumulative.get(team.id);
+                return {
+                    id: team.id,
+                    points: totals.points,
+                    goalDifference: totals.goalsFor - totals.goalsAgainst,
+                    goalsFor: totals.goalsFor,
+                };
+            })
+            .sort((a, b) => (
+                b.points - a.points
+                || b.goalDifference - a.goalDifference
+                || b.goalsFor - a.goalsFor
+            ));
 
         const positions = {};
-        ranking.forEach((r, idx) => { positions[r.id] = idx + 1; });
+        ranking.forEach((team, index) => { positions[team.id] = index + 1; });
         history.push({ day: day + 1, positions });
+    }
+
+    if (history.length > 0) {
+        const latestSnapshot = history[history.length - 1];
+        teams.forEach(team => {
+            const rank = Number(team.poolRank);
+            if (Number.isInteger(rank) && rank > 0) {
+                latestSnapshot.positions[team.id] = rank;
+            }
+        });
+    }
+
+    if (Array.isArray(liveStandings) && history.length > 1) {
+        const standingsByTeamNum = new Map(
+            liveStandings.map(standing => [String(standing.teamNum), standing])
+        );
+        const previousSnapshot = history[history.length - 2];
+        teams.forEach(team => {
+            const rank = Number(
+                standingsByTeamNum.get(String(team.teamNum))?.previousRank
+            );
+            if (Number.isInteger(rank) && rank > 0) {
+                previousSnapshot.positions[team.id] = rank;
+            }
+        });
     }
 
     return history;
@@ -74,7 +110,7 @@ function renderEvolutionChart(container, teams, history) {
 
     if (!teams.length || !history.length) {
         container.innerHTML =
-            '<p class="evolution-empty">Pas encore assez de journées jouées pour afficher une courbe.</p>';
+            '<p class="evolution-empty">Aucun historique de classement disponible pour afficher une courbe.</p>';
         return;
     }
 
@@ -86,7 +122,9 @@ function renderEvolutionChart(container, teams, history) {
     const plotH = height - margin.top - margin.bottom;
 
     const days = history.map(h => h.day);
-    const xScale = d => margin.left + (plotW * (d - 1)) / Math.max(days.length - 1, 1);
+    const firstDay = days[0];
+    const lastDay = days[days.length - 1];
+    const xScale = d => margin.left + (plotW * (d - firstDay)) / Math.max(lastDay - firstDay, 1);
     const yScale = pos => margin.top + (plotH * (pos - 1)) / Math.max(nbTeams - 1, 1);
 
     const svgNS = 'http://www.w3.org/2000/svg';
@@ -139,14 +177,28 @@ function renderEvolutionChart(container, teams, history) {
 
     function positionTooltip(evt) {
         const rect = wrapper.getBoundingClientRect();
-        tooltip.style.left = (evt.clientX - rect.left + 14) + 'px';
-        tooltip.style.top = (evt.clientY - rect.top - 12) + 'px';
+        const pointerX = evt.clientX - rect.left;
+        const pointerY = evt.clientY - rect.top;
+        const gap = 14;
+        let left = pointerX + gap;
+        if (left + tooltip.offsetWidth > rect.width) {
+            left = pointerX - tooltip.offsetWidth - gap;
+        }
+        left = Math.min(Math.max(0, left), Math.max(0, rect.width - tooltip.offsetWidth));
+
+        const top = Math.min(
+            Math.max(0, pointerY - 12),
+            Math.max(0, rect.height - tooltip.offsetHeight)
+        );
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = top + 'px';
     }
 
     // --- Une ligne + des points par équipe ---
     teams.forEach((team, i) => {
         const color = EVOLUTION_COLORS[i % EVOLUTION_COLORS.length];
         const points = history
+            .filter(h => h.positions[team.id] !== undefined)
             .map(h => `${xScale(h.day)},${yScale(h.positions[team.id])}`)
             .join(' ');
 
@@ -158,6 +210,7 @@ function renderEvolutionChart(container, teams, history) {
         svg.appendChild(polyline);
 
         history.forEach(h => {
+            if (h.positions[team.id] === undefined) return;
             const circle = document.createElementNS(svgNS, 'circle');
             circle.setAttribute('cx', xScale(h.day));
             circle.setAttribute('cy', yScale(h.positions[team.id]));
@@ -195,21 +248,20 @@ function renderEvolutionChart(container, teams, history) {
         }
     }
 
-    const lastDay = history[history.length - 1];
     teams
         .map((team, i) => ({
             team,
             color: EVOLUTION_COLORS[i % EVOLUTION_COLORS.length],
-            pos: lastDay.positions[team.id],
+            pos: [...history].reverse().find(h => h.positions[team.id] !== undefined)?.positions[team.id],
         }))
-        .sort((a, b) => a.pos - b.pos)
+        .sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity))
         .forEach(({ team, color, pos }) => {
             const chip = document.createElement('div');
             chip.className = 'evolution-chip';
             chip.innerHTML =
                 `<span class="evolution-dot-legend" style="background:${color}"></span>` +
                 `<span class="evolution-chip-name">${team.name}</span>` +
-                `<span class="evolution-chip-pos">#${pos}</span>`;
+                `<span class="evolution-chip-pos">${pos === undefined ? '—' : `#${pos}`}</span>`;
 
             // Aperçu au survol : ne prend effet que si aucune équipe n'est verrouillée
             chip.addEventListener('mouseenter', () => {
@@ -285,8 +337,11 @@ function renderEvolutionTab() {
             rootIdx.appendChild(section);
 
             if (et.division && et.division.teams) {
-            const history = computeStandingsHistory(et.division.teams);
-            renderEvolutionChart(chartContainer, et.division.teams, history);
+                const history = computeStandingsHistory(
+                    et.division.teams,
+                    et.liveStandings
+                );
+                renderEvolutionChart(chartContainer, et.division.teams, history);
             }
         });
 }
