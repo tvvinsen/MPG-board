@@ -665,7 +665,7 @@ body {
 
 .team-profile-form li {
     display: grid;
-    grid-template-columns: 38px minmax(0, 1fr) auto 30px;
+    grid-template-columns: 130px minmax(0, 1fr) auto 30px;
     align-items: center;
     gap: 10px;
     padding: 8px 10px;

@@ -229,7 +229,9 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
         const day = document.createElement('span');
         day.textContent = `J${gameWeek}`;
         const matchup = document.createElement('span');
-        matchup.textContent = `${isHome ? 'vs' : '@'} ${opponentName}`;
+        const svgPath = isHome ? './img/svg/home.svg' : './img/svg/away.svg';
+        const svgMatch = _svgCache.get(svgPath);
+        matchup.innerHTML = `${svgMatch} ${opponentName}`;
         const matchScore = document.createElement('strong');
         matchScore.textContent = isHome
             ? `${goalsFor} - ${goalsAgainst}`
