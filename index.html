@@ -45,8 +45,8 @@
             <div class="tabs-container">
                 <ul class="tabs">
                     <li class="tab-item">
-                        <button class="tab-button" data-tab="ligue">⚽ Ligue MPG</button>
-                        <div class="submenu">
+                        <button class="tab-button" data-tab="ligue" aria-expanded="false" aria-controls="leagueSubmenu">⚽ Ligue MPG</button>
+                        <div class="submenu" id="leagueSubmenu">
                             <button class="tab-button active" data-tab="dashboard">🏠 Tableau de bord</button>
                             <button class="tab-button" data-tab="classement">📊 Classement</button>
                             <button class="tab-button" data-tab="bonus">🎁 Bonus</button>
@@ -60,8 +60,8 @@
                         <button onclick="displayFrenchLigueCalendar()" id="calendar" class="tab-button" data-tab="calendrier">📆 Calendriers</button>
                     </li>
                 </ul>
-                <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le mode sombre" aria-pressed="false">
-                    🌙 Mode sombre
+                <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false">
+                    <span aria-hidden="true">🌙</span>
                 </button>
             </div>
         </div>

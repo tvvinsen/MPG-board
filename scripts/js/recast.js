@@ -439,8 +439,10 @@ function initializeThemeToggle() {
 
     const updateThemeToggle = () => {
         const isDarkMode = document.documentElement.dataset.theme === 'dark';
-        themeToggle.textContent = isDarkMode ? '☀️ Mode clair' : '🌙 Mode sombre';
-        themeToggle.setAttribute('aria-label', isDarkMode ? 'Activer le mode clair' : 'Activer le mode sombre');
+        const label = isDarkMode ? 'Activer le mode clair' : 'Activer le mode sombre';
+        themeToggle.querySelector('span').textContent = isDarkMode ? '☀️' : '🌙';
+        themeToggle.setAttribute('aria-label', label);
+        themeToggle.title = label;
         themeToggle.setAttribute('aria-pressed', String(isDarkMode));
     };
 
@@ -1459,6 +1461,17 @@ async function loadSvgComponents(root = document) {
 // Gestion des onglets
 document.querySelectorAll('.tab-button').forEach(button => {
     button.addEventListener('click', () => {
+        const submenu = button.nextElementSibling;
+        if (submenu?.classList.contains('submenu') && window.matchMedia('(max-width: 768px)').matches) {
+            const menuItem = button.closest('.tab-item');
+            const isOpen = menuItem.classList.toggle('menu-open');
+            button.setAttribute('aria-expanded', String(isOpen));
+        } else if (button.closest('.submenu')) {
+            const menuItem = button.closest('.tab-item');
+            menuItem.classList.remove('menu-open');
+            menuItem.querySelector(':scope > .tab-button')?.setAttribute('aria-expanded', 'false');
+        }
+
         // Masquer le message d'erreur lors du changement d'onglet au cas où il était visible
         document.getElementById('error').style.display = 'none';
 
