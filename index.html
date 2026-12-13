@@ -51,6 +51,7 @@
                             <button class="tab-button" data-tab="classement">📊 Classement</button>
                             <button class="tab-button" data-tab="bonus">🎁 Bonus</button>
                             <button class="tab-button" data-tab="results">📆 Calendrier</button>
+                            <button class="tab-button" data-tab="simulator">🧮 Simulateur</button>
                             <button class="tab-button" data-tab="mercato">👥 Mercato</button>
                             <button class="tab-button" data-tab="stats">📈 Évolution</button>
                             <button class="tab-button" data-tab="cfg">⚙️ Configuration</button>
@@ -155,6 +156,18 @@
                 <div class="division-tabs">
                     <div class="results-content"></div>
                 </div>
+            </div>
+
+            <!-- Simulateur des résultats de la prochaine journée -->
+            <div id="simulator-tab" class="tab-content">
+                <section class="next-match-simulator">
+                    <div class="div-classement-select">
+                        <label for="simulatorDivisionSelect">Division</label>
+                        <select id="simulatorDivisionSelect" class="division-pair-select"></select>
+                    </div>
+                    <p class="simulator-description">Saisissez les scores prévisionnels de chaque match pour voir leur effet sur le classement. Les scores simulés ne modifient pas les résultats réels.</p>
+                    <div id="simulatorContent" aria-live="polite"></div>
+                </section>
             </div>
 
             <!-- Onglet Mercato -->

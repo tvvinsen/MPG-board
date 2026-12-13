@@ -398,6 +398,147 @@ body {
     background: rgb(255 255 255 / 22%);
 }
 
+.next-match-simulator {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 18px;
+}
+
+.next-match-simulator > .div-classement-select {
+    align-items: center;
+    gap: 10px;
+}
+
+.simulator-description {
+    margin: 14px 0 20px;
+    color: #555;
+    text-align: center;
+}
+
+.simulator-fixtures h3,
+.simulator-standings h3 {
+    margin: 18px 0 12px;
+    color: #003d7a;
+    text-align: center;
+}
+
+.simulator-form {
+    display: grid;
+    gap: 8px;
+}
+
+.simulator-match {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64px 16px 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.simulator-team {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+.simulator-team-away {
+    text-align: right;
+}
+
+.simulator-score {
+    width: 100%;
+    min-height: 40px;
+    padding: 6px;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    font: inherit;
+    text-align: center;
+}
+
+.simulator-score-separator {
+    text-align: center;
+}
+
+.simulator-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.simulator-button {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid #003d7a;
+    border-radius: 6px;
+    background: #003d7a;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.simulator-button-secondary {
+    background: #fff;
+    color: #003d7a;
+}
+
+.simulator-feedback {
+    color: #b42318;
+    text-align: center;
+}
+
+.simulator-standings {
+    margin-top: 20px;
+    overflow-x: auto;
+}
+
+.simulator-table {
+    min-width: 560px;
+}
+
+html[data-theme="dark"] .simulator-description,
+html[data-theme="dark"] .simulator-team {
+    color: #e5eaf0;
+}
+
+html[data-theme="dark"] .simulator-fixtures h3,
+html[data-theme="dark"] .simulator-standings h3 {
+    color: #9dcaff;
+}
+
+html[data-theme="dark"] .simulator-match,
+html[data-theme="dark"] .simulator-button-secondary {
+    border-color: #3a4858;
+    background: #202c38;
+    color: #e5eaf0;
+}
+
+html[data-theme="dark"] .simulator-score {
+    border-color: #465567;
+    background: #151e27;
+    color: #e5eaf0;
+}
+
+@media (max-width: 600px) {
+    .next-match-simulator {
+        padding: 12px 4px;
+    }
+
+    .simulator-match {
+        grid-template-columns: minmax(0, 1fr) 48px 12px 48px minmax(0, 1fr);
+        gap: 4px;
+        padding: 8px 4px;
+    }
+
+    .simulator-team {
+        font-size: 0.88em;
+    }
+}
+
 .dashboard-action:focus-visible,
 .dashboard-team-link:focus-visible,
 .team-profile-open:focus-visible {

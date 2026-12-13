@@ -486,6 +486,206 @@ function createBadgeImageElements(badgesOfDay) {
     }).join('');
 }
 
+function getNextUnplayedMatchDay(divisionNumber) {
+    return (calendarDiv[divisionNumber - 1] || []).find(day => (
+        !day.isPlayed && day.matches?.some(match => Array.isArray(match) && match.length >= 2)
+    ));
+}
+
+function renderSimulatedStandings(container, teams, matchesForDay, scoresByMatch) {
+    const simulatedTeams = teams.map(team => ({
+        team,
+        points: Number(team.points) || 0,
+        goalsFor: (Number(team.realGP) || 0) + (Number(team.MPGGP) || 0),
+        goalsAgainst: (Number(team.realGC) || 0) + (Number(team.MPGGC) || 0)
+    }));
+    const teamsByNum = new Map(simulatedTeams.map(item => [String(item.team.teamNum), item]));
+
+    matchesForDay.forEach(match => {
+        const [homeNum, awayNum] = match;
+        const score = scoresByMatch.get(`${homeNum}-${awayNum}`);
+        const home = teamsByNum.get(String(homeNum));
+        const away = teamsByNum.get(String(awayNum));
+        if (!score || !home || !away) return;
+
+        home.goalsFor += score.home;
+        home.goalsAgainst += score.away;
+        away.goalsFor += score.away;
+        away.goalsAgainst += score.home;
+        if (score.home > score.away) home.points += 3;
+        else if (score.home < score.away) away.points += 3;
+        else {
+            home.points += 1;
+            away.points += 1;
+        }
+    });
+
+    simulatedTeams.sort((a, b) => (
+        b.points - a.points
+        || (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst)
+        || b.goalsFor - a.goalsFor
+        || (Number(a.team.poolRank) || Infinity) - (Number(b.team.poolRank) || Infinity)
+    ));
+
+    const section = document.createElement('section');
+    section.className = 'simulator-standings';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Classement après la journée simulée';
+    section.appendChild(heading);
+
+    const table = document.createElement('table');
+    table.className = 'classement-table simulator-table';
+    const head = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    ['#', 'Équipe', 'Points', 'Diff.', 'Position actuelle'].forEach(label => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        headerRow.appendChild(th);
+    });
+    head.appendChild(headerRow);
+    table.appendChild(head);
+
+    const body = document.createElement('tbody');
+    simulatedTeams.forEach((item, index) => {
+        const row = document.createElement('tr');
+        const rank = document.createElement('td');
+        rank.textContent = String(index + 1);
+        const name = document.createElement('td');
+        name.textContent = item.team.name;
+        const points = document.createElement('td');
+        points.textContent = String(item.points);
+        const difference = document.createElement('td');
+        difference.textContent = String(item.goalsFor - item.goalsAgainst);
+        const previousRank = document.createElement('td');
+        previousRank.textContent = item.team.poolRank ? String(item.team.poolRank) : '—';
+        row.append(rank, name, points, difference, previousRank);
+        body.appendChild(row);
+    });
+    table.appendChild(body);
+    section.appendChild(table);
+    container.replaceChildren(section);
+}
+
+function renderNextMatchSimulator(divisionNumber) {
+    const container = document.getElementById('simulatorContent');
+    const divisionData = matches[divisionNumber - 1]?.division;
+    const matchDay = getNextUnplayedMatchDay(divisionNumber);
+    if (!container) return;
+
+    if (!divisionData?.teams?.length) {
+        container.textContent = 'Les données de cette division ne sont pas disponibles.';
+        return;
+    }
+    if (!matchDay) {
+        container.textContent = 'Aucune journée à venir pour cette division.';
+        return;
+    }
+
+    const dayMatches = matchDay.matches.filter(match => Array.isArray(match) && match.length >= 2);
+    const teamsByNum = new Map(divisionData.teams.map(team => [String(team.teamNum), team]));
+    const stateKey = `${codeLeague}:${seasonNum}:${divisionNumber}:${matchDay.gameWeek}`;
+    const savedScores = simulatorScores.get(stateKey) || new Map();
+    const section = document.createElement('section');
+    section.className = 'simulator-fixtures';
+    const heading = document.createElement('h3');
+    heading.textContent = `Journée ${matchDay.gameWeek ?? matchDay.realGameWeek ?? '—'}`;
+    section.appendChild(heading);
+
+    const form = document.createElement('form');
+    form.className = 'simulator-form';
+    dayMatches.forEach(([homeNum, awayNum]) => {
+        const homeTeam = teamsByNum.get(String(homeNum));
+        const awayTeam = teamsByNum.get(String(awayNum));
+        if (!homeTeam || !awayTeam) return;
+
+        const row = document.createElement('div');
+        row.className = 'simulator-match';
+        const homeName = document.createElement('span');
+        homeName.className = 'simulator-team simulator-team-home';
+        homeName.textContent = homeTeam.name;
+        const homeScore = document.createElement('input');
+        homeScore.type = 'number';
+        homeScore.min = '0';
+        homeScore.step = 'any';
+        homeScore.inputMode = 'numeric';
+        homeScore.className = 'simulator-score';
+        homeScore.setAttribute('aria-label', `Score prévu pour ${homeTeam.name}`);
+        const awayScore = homeScore.cloneNode();
+        awayScore.setAttribute('aria-label', `Score prévu pour ${awayTeam.name}`);
+        [homeScore, awayScore].forEach(input => {
+            input.addEventListener('keydown', event => {
+                if (event.key === '-' || event.key === 'Subtract') event.preventDefault();
+            });
+            input.addEventListener('input', () => {
+                if (input.value !== '' && Number(input.value) < 0) input.value = '0';
+            });
+        });
+        const saved = savedScores.get(`${homeNum}-${awayNum}`);
+        if (saved) {
+            homeScore.value = String(saved.home);
+            awayScore.value = String(saved.away);
+        }
+        const separator = document.createElement('span');
+        separator.className = 'simulator-score-separator';
+        separator.textContent = '–';
+        const awayName = document.createElement('span');
+        awayName.className = 'simulator-team simulator-team-away';
+        awayName.textContent = awayTeam.name;
+        row.append(homeName, homeScore, separator, awayScore, awayName);
+        row.dataset.matchKey = `${homeNum}-${awayNum}`;
+        form.appendChild(row);
+    });
+
+    const actions = document.createElement('div');
+    actions.className = 'simulator-actions';
+    const simulateButton = document.createElement('button');
+    simulateButton.type = 'submit';
+    simulateButton.className = 'simulator-button';
+    simulateButton.textContent = 'Simuler le classement';
+    const resetButton = document.createElement('button');
+    resetButton.type = 'button';
+    resetButton.className = 'simulator-button simulator-button-secondary';
+    resetButton.textContent = 'Effacer les scores';
+    actions.append(simulateButton, resetButton);
+    form.appendChild(actions);
+
+    const feedback = document.createElement('p');
+    feedback.className = 'simulator-feedback';
+    feedback.setAttribute('role', 'alert');
+    const result = document.createElement('div');
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const scores = new Map();
+        for (const matchRow of form.querySelectorAll('.simulator-match')) {
+            const inputs = matchRow.querySelectorAll('.simulator-score');
+            const home = Number(inputs[0].value);
+            const away = Number(inputs[1].value);
+            if (inputs[0].value === '' || inputs[1].value === ''
+                || !Number.isInteger(home) || !Number.isInteger(away)
+                || home < 0 || away < 0 || home > 99 || away > 99) {
+                feedback.textContent = 'Saisissez un score entier compris entre 0 et 99 pour chaque équipe.';
+                result.replaceChildren();
+                return;
+            }
+            scores.set(matchRow.dataset.matchKey, { home, away });
+        }
+
+        simulatorScores.set(stateKey, scores);
+        feedback.textContent = '';
+        renderSimulatedStandings(result, divisionData.teams, dayMatches, scores);
+    });
+    resetButton.addEventListener('click', () => {
+        simulatorScores.delete(stateKey);
+        renderNextMatchSimulator(divisionNumber);
+    });
+
+    section.append(form, feedback, result);
+    container.replaceChildren(section);
+    if (dayMatches.every(([homeNum, awayNum]) => savedScores.has(`${homeNum}-${awayNum}`))) {
+        renderSimulatedStandings(result, divisionData.teams, dayMatches, savedScores);
+    }
+}
+
 function createDivisionPairs() {
     const numDivisions = nbDivisionsForSeason;
     divisions = [];
@@ -816,7 +1016,13 @@ function createDivisionPairs() {
         const item = pairs.find(p => p.pairNum === pairNum);
         if (!item) return;
         const opt = item.option;
-        if (opt.dataset.loaded === 'true' || opt.dataset.loading === 'true') return;
+        if (opt.dataset.loaded === 'true') return;
+        if (opt.dataset.loading === 'true') {
+            await new Promise(resolve => {
+                opt.addEventListener('divisionpairloaded', resolve, { once: true });
+            });
+            return;
+        }
         const div1 = parseInt(opt.dataset.div1, 10);
         const div2 = opt.dataset.div2 ? parseInt(opt.dataset.div2, 10) : null;
         opt.dataset.loading = 'true';
@@ -837,6 +1043,7 @@ function createDivisionPairs() {
             console.error('Erreur de chargement de la paire de divisions :', err);
         } finally {
             delete opt.dataset.loading;
+            opt.dispatchEvent(new Event('divisionpairloaded'));
         }
     }
 
@@ -857,6 +1064,37 @@ function createDivisionPairs() {
             liguePanel.classList.toggle('active', selected);
             liguePanel.hidden = !selected;
         });
+    }
+
+    const simulatorDivisionSelect = document.getElementById('simulatorDivisionSelect');
+    const simulatorTabButton = document.querySelector('.tab-button[data-tab="simulator"]');
+    if (simulatorDivisionSelect) {
+        simulatorDivisionSelect.replaceChildren();
+        divisions.forEach(divisionNumber => {
+            const option = document.createElement('option');
+            option.value = String(divisionNumber);
+            option.textContent = `Division ${divisionNumber}`;
+            simulatorDivisionSelect.appendChild(option);
+        });
+
+        const loadSimulatorDivision = async () => {
+            const divisionNumber = Number(simulatorDivisionSelect.value);
+            if (!Number.isInteger(divisionNumber) || divisionNumber < 1) return;
+            const pairNum = Math.ceil(divisionNumber / 2);
+            [select, selectBonus, selectResults, selectMercato, selectStats, selectLigue]
+                .forEach(pairSelect => { pairSelect.value = String(pairNum); });
+            pairNumSelected = pairNum;
+            document.getElementById('simulatorContent').textContent = 'Chargement des matchs…';
+            await loadPairByNum(pairNum);
+            activatePanel(pairNum);
+            renderNextMatchSimulator(divisionNumber);
+        };
+
+        simulatorDivisionSelect.value = String(divisions[0] || '');
+        simulatorDivisionSelect.onchange = loadSimulatorDivision;
+        if (simulatorTabButton) {
+            simulatorTabButton.onclick = loadSimulatorDivision;
+        }
     }
 
     // Écouter le changement de sélection
@@ -1525,6 +1763,7 @@ let mapBonusTargeted = new Map();
 let mapBonusPlayed = new Map();
 let expandableTables = [];
 let matches = [];
+const simulatorScores = new Map();
 
 // Classe pour gérer le tableau extensible
 class ExpandableTable {
