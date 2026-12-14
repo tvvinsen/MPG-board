@@ -61,6 +61,7 @@
                         <button onclick="displayFrenchLigueCalendar()" id="calendar" class="tab-button" data-tab="calendrier">📆 Calendriers</button>
                     </li>
                 </ul>
+                <span id="leagueTitle" class="league-name-title" aria-live="polite"></span>
                 <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false">
                     <span aria-hidden="true">🌙</span>
                 </button>
@@ -165,7 +166,7 @@
                         <label for="simulatorDivisionSelect">Division</label>
                         <select id="simulatorDivisionSelect" class="division-pair-select"></select>
                     </div>
-                    <p class="simulator-description">Saisissez les scores prévisionnels de chaque match pour voir leur effet sur le classement. Les scores simulés ne modifient pas les résultats réels.</p>
+                    <p class="simulator-description">Saisissez les scores prévisionnels de chaque match pour voir leur effet sur le classement.<br />Les scores simulés ne modifient pas les résultats réels.</p>
                     <div id="simulatorContent" aria-live="polite"></div>
                 </section>
             </div>

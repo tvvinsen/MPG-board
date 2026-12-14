@@ -114,6 +114,25 @@ body {
     position: relative;
 }
 
+.league-name-title {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 32%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #003d7a;
+    font-size: 1.5em;
+    font-weight: 700;
+    text-align: center;
+    pointer-events: none;
+}
+
+.league-name-title:empty {
+    display: none;
+}
+
 .tabs {
     flex: 1;
     display: flex;
@@ -1689,6 +1708,10 @@ html[data-theme="dark"] .tabs-container {
     border-bottom-color: #3b82c4;
 }
 
+html[data-theme="dark"] .league-name-title {
+    color: #66a8ed;
+}
+
 html[data-theme="dark"] .tab-button {
     color: #c2ccd8;
 }
@@ -1983,6 +2006,11 @@ html[data-theme="dark"] .evolution-chip-name {
         order: 1;
         flex: 0 0 auto;
         margin: 6px 0 6px 4px;
+    }
+
+    .league-name-title {
+        max-width: 28%;
+        font-size: 1.5em;
     }
 
     .tabs > .tab-item:first-child.menu-open .submenu {

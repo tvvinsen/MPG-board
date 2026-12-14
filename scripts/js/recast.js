@@ -172,6 +172,13 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
     manager.className = 'team-profile-manager';
     manager.textContent = `Manager : ${getTeamManagerName(team, divisionNumber)}`;
 
+    const formatGoalStat = (value, singularLabel, pluralLabel) => {
+        if (value === null || value === undefined || value === '') return `— ${pluralLabel}`;
+        const number = Number(value);
+        if (!Number.isFinite(number)) return `— ${pluralLabel}`;
+        return `${number} ${number === 1 ? singularLabel : pluralLabel}`;
+    };
+
     const stats = document.createElement('dl');
     stats.className = 'team-profile-stats';
     const statEntries = [
@@ -179,15 +186,15 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
         ['Points', team.points ?? '—'],
         ['Victoires / nuls / défaites', `${team.win ?? 0} / ${team.draw ?? 0} / ${team.loss ?? 0}`],
         ['Matchs joués', (team.timeline || []).filter(Boolean).length],
-        ['Buts réels', `${team.realGP ?? 0} marqués · ${team.realGC ?? 0} encaissés`],
-        ['Buts MPG', `${team.MPGGP ?? 0} marqués · ${team.MPGGC ?? 0} encaissés`]
+        ['Buts réels', `${formatGoalStat(team.realGP, 'marqué', 'marqués')}<br/>${formatGoalStat(team.realGC, 'encaissé', 'encaissés')}`],
+        ['Buts MPG', `${formatGoalStat(team.MPGGP, 'marqué', 'marqués')}<br/>${formatGoalStat(team.MPGGC, 'encaissé', 'encaissés')}`]
     ];
     statEntries.forEach(([label, value]) => {
         const item = document.createElement('div');
         const term = document.createElement('dt');
         term.textContent = label;
         const description = document.createElement('dd');
-        description.textContent = String(value);
+        description.innerHTML = String(value);
         item.append(term, description);
         stats.appendChild(item);
     });
@@ -211,7 +218,11 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
         const opponentNum = isHome ? awayNum : homeNum;
         const opponent = divisionTeams.find(item => String(item.teamNum) === String(opponentNum));
         const gameWeek = upcoming.day.gameWeek ?? upcoming.day.realGameWeek;
-        nextMatch.textContent = `Journée ${gameWeek ?? '—'} · ${isHome ? 'à domicile contre' : 'à l’extérieur contre'} ${opponent?.name || 'Adversaire inconnu'}`;
+
+        const svgPath = isHome ? './img/svg/home.svg' : './img/svg/away.svg';
+        const svgMatch = _svgCache.get(svgPath);
+
+        nextMatch.innerHTML = `Journée ${gameWeek ?? '—'} : ${svgMatch} ${opponent?.name || 'Adversaire inconnu'}`;
     } else {
         nextMatch.textContent = 'Aucun match à venir.';
     }
@@ -248,14 +259,14 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
     const headToHeadSection = document.createElement('section');
     headToHeadSection.className = 'team-profile-section';
     const headToHeadTitle = document.createElement('h3');
-    headToHeadTitle.textContent = 'Confrontations directes';
+    headToHeadTitle.textContent = 'Historique des confrontations';
     headToHeadSection.appendChild(headToHeadTitle);
 
     const headToHeadControls = document.createElement('div');
     headToHeadControls.className = 'team-head-to-head-controls';
     const opponentLabel = document.createElement('label');
     opponentLabel.htmlFor = 'teamHeadToHeadOpponent';
-    opponentLabel.textContent = 'Comparer avec';
+    opponentLabel.textContent = 'Sélection du manager adverse';
     const opponentSelect = document.createElement('select');
     opponentSelect.id = 'teamHeadToHeadOpponent';
     opponentSelect.className = 'division-pair-select team-head-to-head-select';
@@ -412,7 +423,7 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
     const formSection = document.createElement('section');
     formSection.className = 'team-profile-section';
     const formTitle = document.createElement('h3');
-    formTitle.textContent = 'Tous les matchs joués';
+    formTitle.textContent = 'Matchs joués cette saison';
     formSection.appendChild(formTitle);
     const formList = document.createElement('ol');
     formList.className = 'team-profile-form';
@@ -429,7 +440,7 @@ function openTeamProfile(team, divisionNumber, rank, divisionTeams) {
         formSection.appendChild(formList);
     }
 
-    content.replaceChildren(title, manager, stats, nextMatchSection, headToHeadSection, formSection);
+    content.replaceChildren(title, manager, stats, nextMatchSection, formSection, headToHeadSection);
     teamProfileDialog.showModal();
 }
 
@@ -3003,9 +3014,11 @@ async function fetchMpgLeague() {
                 season_fr1 = `${seasonStartYear}-${seasonEndYear.toString().slice(-2)}`;
             }
 
-            // displayLeague(dataLeague);
+            displayLeague(dataLeague);
         }
     } catch (error) {
+        const leagueTitle = document.getElementById('leagueTitle');
+        if (leagueTitle) leagueTitle.textContent = '';
         contentDisplay(); // Afficher le contenu même en cas d'erreur
         showError(`Impossible de charger les données de la ligue ${codeLeague} : ${error.message}`);
         throw error; // Rejeter la promesse pour indiquer l'échec
@@ -3013,18 +3026,14 @@ async function fetchMpgLeague() {
 }
 
 function displayLeague(dataLeague) {
-    // Affichage de la ligue
     const leagueTitle = document.getElementById('leagueTitle');
-    leagueTitle.innerHTML = '';
-    const spanELement = document.createElement('span');
-    spanELement.title = `Largeur de la fenetre : ${window.innerWidth}px`;
-    
-    let spanLibelle = `<p>${dataLeague.name} / Saison ${seasonNum}</p>`
-    if (nbDivisionsForSeason > 1)
-        spanLibelle += `<h6>(${nbDivisionsForSeason} divisions)</h6>`;
-    
-    spanELement.innerHTML = spanLibelle;
-    leagueTitle.appendChild(spanELement);
+    if (!leagueTitle) return;
+    const leagueName = dataLeague?.name
+        || dataLeague?.league?.name
+        || dataLeague?.league?.cleanName
+        || cleanName
+        || '';
+    leagueTitle.textContent = leagueName;
 }
 
 function loadLeague(newLeagueCode) {
